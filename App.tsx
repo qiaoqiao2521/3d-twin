@@ -86,7 +86,8 @@ export default function App() {
               : automotive
                 ? <iframe title="汽车整车拆解与 5.7L V8 发动机数字孪生" className="h-full w-full border-0" src={`${import.meta.env.BASE_URL}twins/automotive/index.html`} />
                 : route.workspace === 'open-demos'
-                  ? <OpenDemosWorkspace route={route} navigate={navigate} /> : <IronWorkspace />}
+                  ? <OpenDemosWorkspace route={route} navigate={navigate} />
+                  : route.workspace === 'iron' ? <IronWorkspace route={route} navigate={navigate} /> : null}
         </Suspense>
       </main>
     </div>

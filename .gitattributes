@@ -4,3 +4,7 @@ integrations/hardware/devices/fixtures/**/*.brep -text -diff
 integrations/hardware/devices/licenses/** -text -whitespace
 integrations/hardware/robots/licenses/** -text -whitespace
 research/hardware/opcua/upstream/** -text -whitespace
+# The imported Forge snapshot retains the upstream text/whitespace.
+integrations/iron/src/** -whitespace
+integrations/iron/shared/** -whitespace
+integrations/iron/docs/** -whitespace

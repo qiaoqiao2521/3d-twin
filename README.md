@@ -84,7 +84,7 @@ Smart Warehouse 保持独立 Vue / Three.js 应用与原场景。其原文件、
 
 Warehouse Journey、WareTwin 与 RFTwin 固定上游提交，分别安装构建，以独立 iframe 按需启动和销毁。Journey 为原预设流程，WareTwin 提供原浏览器实时引擎与 Python 后台，RFTwin 提供原 Local Demo 回放与 Python 工厂后台。具体见 [原版工厂场景](docs/open-warehouse-demos.md) 与 [行为研究](docs/warehouse-behavior-research.md)。需要后台时运行 `npm run start:waretwin` / `npm run start:rftwin`，再用 `npm run verify:demo-backends` 验证协议。
 
-汽车场景保留两款许可汽车的拆解与独立 5.7L V8 动作、剖面和控制，见 [汽车整合说明](integrations/automotive/README.md)。虚拟角色、示意仪表与受力配色的边界见 [iron 工作空间说明](docs/iron-workspace.md)。
+汽车场景保留两款许可汽车的拆解与独立 5.7L V8 动作、剖面和控制，见 [汽车整合说明](integrations/automotive/README.md)。iron 已在同一 Vite 应用内从源码运行，无需另开服务器或填站点地址；见 [iron 工作空间说明](docs/iron-workspace.md)。
 
 ## 验收边界
 

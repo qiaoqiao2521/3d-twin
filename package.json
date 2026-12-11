@@ -17,7 +17,7 @@
     "install:warehouse": "npm ci --prefix integrations/smart-warehouse/upstream --no-audit --no-fund",
     "build:warehouse": "node scripts/build-smart-warehouse.mjs",
     "verify:warehouse": "node scripts/verify-smart-warehouse.mjs",
-    "test:warehouse": "node --test src/utils/workspaceRoutes.test.ts src/utils/ironBridge.test.ts src/shared/inspection/sceneInspection.test.ts integrations/smart-warehouse/lifecycle.test.ts research/smart-warehouse/agvStudy.test.ts",
+    "test:warehouse": "node --test src/utils/workspaceRoutes.test.ts src/shared/inspection/sceneInspection.test.ts integrations/smart-warehouse/lifecycle.test.ts research/smart-warehouse/agvStudy.test.ts",
     "study:warehouse": "node scripts/study-warehouse-agv.mjs",
     "install:open-demos": "node scripts/open-demos.mjs install",
     "build:open-demos": "node scripts/open-demos.mjs build",
@@ -35,7 +35,8 @@
     "test:motoman-weld": "python3 -m unittest discover -s integrations/hardware/robots -p test_motoman_weld.py -v",
     "test:hardware:cad": "node scripts/test-hardware-cad.mjs",
     "verify:hardware:kinematics": "node scripts/verify-hardware-kinematics.mjs",
-    "test:hardware:opcua": "python3 -m unittest discover -s research/hardware/opcua -p 'test_*.py' -v"
+    "test:hardware:opcua": "python3 -m unittest discover -s research/hardware/opcua -p 'test_*.py' -v",
+    "test:iron": "node scripts/test-iron.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.454.0",
@@ -64,6 +65,10 @@
     "postcss": "^8.5.33",
     "tailwindcss": "^3.4.15",
     "typescript": "~5.6.2",
-    "vite": "^5.4.10"
-  }
+    "vite": "^5.4.10",
+    "tsx": "4.23.15"
+  },
+  "workspaces": [
+    "integrations/iron"
+  ]
 }

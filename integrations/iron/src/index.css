@@ -1,0 +1,160 @@
+.iron-module {
+  --font-display: 'Chakra Petch', system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  color: #e2e8f0;
+  background: #03060c;
+  font-family: var(--font-sans);
+}
+.iron-native-inspect { display:grid; grid-template-columns:minmax(0,1fr) clamp(240px,28vw,340px); }
+.iron-native-inspect aside { border-left-width:1px; }
+.iron-native-inspect button, .iron-native-inspect select, .iron-native-inspect input[type='search'] { border:1px solid #435367;border-radius:.35rem;background:#111e30;color:#e2e8f0;padding:.36rem .5rem; }
+.iron-native-inspect button[aria-pressed=true] { color:#fde68a;border-color:#d7a865; }
+.iron-native-inspect button:disabled { opacity:.45; }
+.iron-inspection-field { display:flex;align-items:center;gap:.4rem;min-height:2.1rem; }
+.iron-inspection-field select, .iron-inspection-field input { flex:1;min-width:0; }
+@media(max-width:680px) {
+  .iron-native-inspect {grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(160px,42%);}
+  .iron-native-inspect aside {border-left-width:0;border-top-width:1px;}
+}
+
+.iron-module .font-display {
+  font-family: var(--font-display);
+}
+
+.iron-module .font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom precision mechanical range slider (no backdrop-filter) */
+input[type='range'].cyber-scrubber {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type='range'].cyber-scrubber::-webkit-slider-runnable-track {
+  height: 8px;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 210, 255, 0.35) 0%,
+    rgba(138, 43, 226, 0.52) 50%,
+    rgba(255, 123, 26, 0.45) 100%
+  );
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  border-radius: 2px;
+}
+
+input[type='range'].cyber-scrubber::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 22px;
+  margin-top: -8px;
+  background: #f8fafc;
+  border: 2px solid #f59e0b;
+  border-radius: 2px;
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.65);
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type='range'].cyber-scrubber::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+input[type='range'].cyber-scrubber:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 4px;
+}
+
+/* Quiet industrial console: controls frame the model instead of competing with it. */
+[data-forge-top-hud], [data-forge-bottom-hud] {
+  background: linear-gradient(140deg, rgba(19, 29, 42, .96), rgba(5, 11, 19, .94));
+  border-color: rgba(138, 164, 189, .24);
+  box-shadow: 0 12px 36px #0005, inset 0 1px 0 #ffffff09;
+  border-radius: 12px;
+}
+[data-forge-top-hud] button, [data-forge-bottom-hud] button {
+  transition: border-color .18s, background-color .18s, transform .18s;
+  min-height: 28px;
+}
+[data-forge-top-hud] button:hover, [data-forge-bottom-hud] button:hover {
+  border-color: #9cb8cf;
+}
+input[type='range'].cyber-scrubber::-webkit-slider-runnable-track {
+  background: linear-gradient(90deg, #173746, #34617a 62%, #ad7b43);
+  height: 5px;
+}
+input[type='range'].cyber-scrubber::-webkit-slider-thumb {
+  height: 18px;
+  width: 12px;
+  margin-top: -7px;
+  box-shadow: 0 0 9px #d8ab6555;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-forge-top-hud] button, [data-forge-bottom-hud] button { transition: none; }
+}
+
+/* The expanded roster owns a grid cell; it cannot cover any canvas pixels. */
+.forge-layout {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  grid-template: "stage" minmax(0, 1fr) / minmax(0, 1fr);
+}
+.forge-stage {
+  grid-area: stage;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+.forge-roster-dock {
+  grid-area: roster;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  color: #e2e8f0;
+  background: #0b1220;
+  border-top: 1px solid #334155;
+  overflow: hidden;
+}
+.forge-roster-dock[hidden] { display: none; }
+.forge-roster-heading {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .5rem .75rem;
+  border-bottom: 1px solid #334155;
+}
+.forge-roster-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  min-height: 0;
+  padding: .5rem .75rem max(.5rem, env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.forge-roster-quicklists { order: 2; }
+.forge-layout[data-roster-open="true"] {
+  grid-template: "stage" minmax(0, 1fr) "roster" minmax(0, min(36dvh, 18rem)) / minmax(0, 1fr);
+}
+@media (min-width: 1080px) and (min-height: 540px) {
+  .forge-layout[data-roster-open="true"] {
+    grid-template: "roster stage" minmax(0, 1fr) / clamp(280px, 24vw, 380px) minmax(0, 1fr);
+  }
+  .forge-roster-dock { border-top: 0; border-right: 1px solid #334155; }
+}
+@media (max-width: 1079px), (max-height: 539px) {
+  .forge-layout[data-roster-open="true"] [data-forge-top-hud="right"],
+  .forge-layout[data-roster-open="true"] [data-forge-bottom-hud="dock"],
+  .forge-layout[data-roster-open="true"] [data-testid="combat-hud-ribbon"] { display: none; }
+  .forge-quick-horror { display: none; }
+}

@@ -1,0 +1,4227 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import type { CybertronCharacterId } from './forgeCharacters';
+import { clamp01, smoothstep } from './forgeKinematics';
+
+export type CharacterSkillKind = 'tactical' | 'ultimate';
+
+/**
+ * 16 distinct full-body combat choreography archetypes combined with per-character
+ * kinetic parameters, weapon articulations, and custom VFX energy colors so every
+ * single one of all 32 Tactical Skills and 32 Ultimate Finishers feels unmistakably unique!
+ */
+export type SkillChoreographyArchetype =
+  | 'cleave_whirlwind'
+  | 'boxer_bob_uppercut'
+  | 'aerial_strafe_dive'
+  | 'seismic_titan_crush'
+  | 'web_grapple_pounce'
+  | 'jaw_plasma_roar'
+  | 'coiled_dragon_ascent'
+  | 'orbital_kneel_snipe'
+  | 'blade_wheel_storm'
+  | 'shield_ram_drill'
+  | 'ninja_blink_cross'
+  | 'taichi_qi_burst'
+  | 'pincer_stinger_overstrike'
+  | 'asura_six_arm_lash'
+  | 'naga_hypnotic_fangs'
+  | 'immortal_flying_sword';
+
+export type SkillCameraLockMode =
+  | 'flank_ballistic_wide' // 3/4 lateral-flank wide shot looking downrange across beam/salvo (ZERO lens whiteout!)
+  | 'dynamic_melee_orbit' // Crisp 3/4 diagonal action framing showing full weapon arc & shockwave
+  | 'aerial_sky_track' // Low-to-high wide tracking shot framing high-altitude dive/hover finishers
+  | 'sovereign_dramatic_low'; // Heroic offset wide shot framing giant AoE / orbital finishers
+
+export type SkillConstructMode =
+  | 'optimus_sakuga'
+  | 'spider_laser_web'
+  | 'whale_abyssal_maelstrom'
+  | 'scorpion_venom_lance'
+  | 'bumblebee_hornet_blitz'
+  | 'grimlock_magma_tyrant'
+  | 'skydragon_celestial_tempest'
+  | 'devastator_vortex_grinder'
+  | 'afterimage_blitz'
+  | 'flying_sword_formation'
+  | 'tectonic_spike_eruption'
+  | 'vortex_whip_dome'
+  | 'taichi_bagua_domain'
+  | 'apex_spectral_claw'
+  | 'mach_piercer_lance'
+  | 'orbital_siege_cataclysm';
+
+export type SkillBeamOriginKind =
+  | 'weapon_muzzle'
+  | 'head_roar'
+  | 'overhead_stinger'
+  | 'chest_core';
+
+export interface SingleSkillSpec {
+  id: string;
+  name: string;
+  subtitle: string;
+  durationSec: number;
+  archetype: SkillChoreographyArchetype;
+  cameraLock: SkillCameraLockMode;
+  primaryHex: string;
+  secondaryHex: string;
+  /** Peak vertical jump/levitation delta (m) */
+  apexLiftY: number;
+  /** Peak forward/backward dash surge (m) */
+  surgeZ: number;
+  /** Full-body spin revolutions (e.g. 1 = 360°, 0 = none) */
+  spinTurns: number;
+  /** Fires custom-colored crescent slash waves */
+  slashWaveCount: 0 | 1 | 2 | 3;
+  /** Fires aimed rail/plasma projectiles (strictly reserved for true ballistic gunners!) */
+  projectileCount: number;
+  /** Fires sustained weapon/stinger/roar/chest hyper-beam during [0.28..0.82] */
+  beamIntensity: number;
+  /** 3D anatomical/weapon emitter anchor for hyper-beam */
+  beamOrigin?: SkillBeamOriginKind;
+  /** Downrange pitch angle in radians (e.g. -0.21 for heroic遠程轰击) */
+  beamPitchRad?: number;
+  /** Triggers real 3D sunken highway crater on climax */
+  craterDepthM: number;
+  /** Flares wings / cloak / floating blades / flying sword boost */
+  coatWingFlare: number;
+  /** Bespoke 3D spatial construct VFX family */
+  constructMode?: SkillConstructMode;
+}
+
+export interface CharacterSkillLoadout {
+  characterId: CybertronCharacterId;
+  tactical: SingleSkillSpec;
+  ultimate: SingleSkillSpec;
+}
+
+export const CHARACTER_SKILL_REGISTRY: Record<CybertronCharacterId, CharacterSkillLoadout> = {
+  // ===================== 1. 经典主战 (7) =====================
+  optimus: {
+    characterId: 'optimus',
+    tactical: {
+      id: 'opt_tac',
+      name: '破甲横扫',
+      subtitle: '腰肩发力的两段重斩；车态为破甲冲撞',
+      durationSec: 1.65,
+      archetype: 'ninja_blink_cross',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#00d8ff',
+      secondaryHex: '#ff8811',
+      apexLiftY: 0.92,
+      surgeZ: 2.85,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0,
+      coatWingFlare: 0.65,
+      constructMode: 'optimus_sakuga',
+    },
+    ultimate: {
+      id: 'opt_ult',
+      name: '矩阵终结',
+      subtitle: '胸甲展开、矩阵蓄能、双手重斩与定向裁决；100 能量',
+      durationSec: 3.60,
+      archetype: 'seismic_titan_crush',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#00d8ff',
+      secondaryHex: '#ff9911',
+      apexLiftY: 0.65,
+      surgeZ: 1.55,
+      spinTurns: 0,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.88,
+      coatWingFlare: 1.0,
+      constructMode: 'optimus_sakuga',
+    },
+  },
+
+  bumblebee: {
+    characterId: 'bumblebee',
+    tactical: {
+      id: 'bee_tac',
+      name: '氮气摇闪·蜂刺升龙闪',
+      subtitle: '拳击手Z字贴地残影滑步摇闪 + 六角蜂巢电盾 · 右腕等离子蛰刺剑金电裂空勾拳',
+      durationSec: 1.52,
+      archetype: 'boxer_bob_uppercut',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#facc15',
+      secondaryHex: '#38bdf8',
+      apexLiftY: 1.95,
+      surgeZ: 2.15,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0,
+      coatWingFlare: 0.85,
+      constructMode: 'bumblebee_hornet_blitz',
+    },
+    ultimate: {
+      id: 'bee_ult',
+      name: '大黄蜂·蜂巢超载电光乱舞',
+      subtitle: '45°鸥翼背门高频振翅腾空 + 三重金蓝残影分身 · 双腕蛰刺光枪与蜂巢矩阵连轰',
+      durationSec: 2.38,
+      archetype: 'aerial_strafe_dive',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#fde047',
+      secondaryHex: '#06b6d4',
+      apexLiftY: 3.65,
+      surgeZ: -0.65,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 5,
+      beamIntensity: 0,
+      craterDepthM: 0.42,
+      coatWingFlare: 1.0,
+      constructMode: 'bumblebee_hornet_blitz',
+    },
+  },
+
+  superion: {
+    characterId: 'superion',
+    tactical: {
+      id: 'sup_tac',
+      name: '超音速双剑掠袭',
+      subtitle: '可变后掠主翼加力俯冲 · 双腕空战剑刃交叉音爆斩',
+      durationSec: 1.48,
+      archetype: 'ninja_blink_cross',
+      cameraLock: 'aerial_sky_track',
+      primaryHex: '#38bdf8',
+      secondaryHex: '#f43f5e',
+      apexLiftY: 2.6,
+      surgeZ: 2.2,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0,
+      coatWingFlare: 0.9,
+      constructMode: 'afterimage_blitz',
+    },
+    ultimate: {
+      id: 'sup_ult',
+      name: '苍穹万弹制空齐射',
+      subtitle: '拔升至高空悬停 · 腕部静电脉冲步枪与肩部导弹巢天罚洗地',
+      durationSec: 2.55,
+      archetype: 'aerial_strafe_dive',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#60a5fa',
+      secondaryHex: '#fb7185',
+      apexLiftY: 5.8,
+      surgeZ: -0.8,
+      spinTurns: 0,
+      slashWaveCount: 0,
+      projectileCount: 6,
+      beamIntensity: 0.78,
+      beamOrigin: 'weapon_muzzle',
+      beamPitchRad: -0.25,
+      craterDepthM: 0.55,
+      coatWingFlare: 1.0,
+      constructMode: 'orbital_siege_cataclysm',
+    },
+  },
+
+  devastator: {
+    characterId: 'devastator',
+    tactical: {
+      id: 'dev_tac',
+      name: '液压五齿挖斗·裂地风暴抓',
+      subtitle: '右臂超长液压大臂五齿松土挖斗重砸撕裂地面 · 胸口涡流粉碎机卷起紫绿碎石风暴',
+      durationSec: 1.72,
+      archetype: 'seismic_titan_crush',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#a855f7',
+      secondaryHex: '#84cc16',
+      apexLiftY: 0.48,
+      surgeZ: 1.12,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.56,
+      coatWingFlare: 0.45,
+      constructMode: 'devastator_vortex_grinder',
+    },
+    ultimate: {
+      id: 'dev_ult',
+      name: '狂派重工·涡流吞噬与过肩巨炮湮灭',
+      subtitle: '胸膛涡流粉碎机全功率引力龙卷 + 左臂搅拌滚筒过载 + 过肩桁架吊臂攻城炮毁天轰击',
+      durationSec: 2.78,
+      archetype: 'orbital_kneel_snipe',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#a855f7',
+      secondaryHex: '#84cc16',
+      apexLiftY: 0.2,
+      surgeZ: -0.55,
+      spinTurns: 0,
+      slashWaveCount: 1,
+      projectileCount: 0,
+      beamIntensity: 0.94,
+      beamOrigin: 'weapon_muzzle',
+      beamPitchRad: -0.21,
+      craterDepthM: 0.88,
+      coatWingFlare: 0.75,
+      constructMode: 'devastator_vortex_grinder',
+    },
+  },
+
+  spider: {
+    characterId: 'spider',
+    tactical: {
+      id: 'spi_tac',
+      name: '蛛网束缚',
+      subtitle: '八足展开，向前布置六秒蛛网；首次捕获伤害，网内减速',
+      durationSec: 1.80,
+      archetype: 'web_grapple_pounce',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#c084fc',
+      secondaryHex: '#facc15',
+      apexLiftY: 1.95,
+      surgeZ: 2.05,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0,
+      coatWingFlare: 0.9,
+      constructMode: 'spider_laser_web',
+    },
+    ultimate: {
+      id: 'spi_ult',
+      name: '八矛终结',
+      subtitle: '开矛、围合、交错刺击、回收；两态可用，100 能量',
+      durationSec: 3.60,
+      archetype: 'asura_six_arm_lash',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#c084fc',
+      secondaryHex: '#f43f5e',
+      apexLiftY: 0.45,
+      surgeZ: 0.85,
+      spinTurns: 0,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.48,
+      coatWingFlare: 1.0,
+      constructMode: 'spider_laser_web',
+    },
+  },
+
+  grimlock: {
+    characterId: 'grimlock',
+    tactical: {
+      id: 'gri_tac',
+      name: '钢锁·龙尾旋钳熔岩裂斩',
+      subtitle: '霸主震地踏步 · 左臂高速旋转分叉龙尾钳剑劈出赤金霸王龙巨爪残弧',
+      durationSec: 1.58,
+      archetype: 'cleave_whirlwind',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#ff5500',
+      secondaryHex: '#fde047',
+      apexLiftY: 0.78,
+      surgeZ: 1.62,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.38,
+      coatWingFlare: 0.55,
+      constructMode: 'grimlock_magma_tyrant',
+    },
+    ultimate: {
+      id: 'gri_ult',
+      name: '钢锁·右臂暴龙巨首熔核咆哮炮',
+      subtitle: '右臂整颗278kg霸王龙巨首怒张上下颚 · 喷发螺旋熔核巨束与九座火山玄武岩尖碑',
+      durationSec: 2.68,
+      archetype: 'jaw_plasma_roar',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#ff5500',
+      secondaryHex: '#fde047',
+      apexLiftY: 0.35,
+      surgeZ: -0.48,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0.94,
+      beamOrigin: 'weapon_muzzle',
+      beamPitchRad: -0.21,
+      craterDepthM: 0.76,
+      coatWingFlare: 0.85,
+      constructMode: 'grimlock_magma_tyrant',
+    },
+  },
+
+  skydragon: {
+    characterId: 'skydragon',
+    tactical: {
+      id: 'sky_tac',
+      name: '苍穹裂空·双戟御剑风雷引',
+      subtitle: '凌空悬浮旋身 · 双手方天月牙雷戟召唤十二柄青金飞戟环绕齐射',
+      durationSec: 1.58,
+      archetype: 'coiled_dragon_ascent',
+      cameraLock: 'aerial_sky_track',
+      primaryHex: '#2dd4bf',
+      secondaryHex: '#fbbf24',
+      apexLiftY: 2.55,
+      surgeZ: 1.85,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0,
+      coatWingFlare: 0.9,
+      constructMode: 'skydragon_celestial_tempest',
+    },
+    ultimate: {
+      id: 'sky_ult',
+      name: '九霄真龙·太极万剑天雷吐息',
+      subtitle: '百节游龙盘空展开青金八卦风雷阵 · 右肩龙头巨炮与十二柄御空神戟万雷齐落',
+      durationSec: 2.72,
+      archetype: 'coiled_dragon_ascent',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#14b8a6',
+      secondaryHex: '#fbbf24',
+      apexLiftY: 5.25,
+      surgeZ: 0.25,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0.92,
+      beamOrigin: 'weapon_muzzle',
+      beamPitchRad: -0.26,
+      craterDepthM: 0.72,
+      coatWingFlare: 1.0,
+      constructMode: 'skydragon_celestial_tempest',
+    },
+  },
+
+  // ===================== 2. 侏罗纪龙 (10) =====================
+  j_brachiosaurus: {
+    characterId: 'j_brachiosaurus',
+    tactical: {
+      id: 'bra_tac',
+      name: '十字鹰眼测距点射',
+      subtitle: '右膝驻锄锁死地面 · 过肩12米龙颈轨道炮高超音速精确狙击',
+      durationSec: 1.62,
+      archetype: 'orbital_kneel_snipe',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#a3e635',
+      secondaryHex: '#38bdf8',
+      apexLiftY: 0.0,
+      surgeZ: -0.35,
+      spinTurns: 0,
+      slashWaveCount: 0,
+      projectileCount: 2,
+      beamIntensity: 0,
+      craterDepthM: 0.42,
+      coatWingFlare: 0.35,
+      constructMode: 'mach_piercer_lance',
+    },
+    ultimate: {
+      id: 'bra_ult',
+      name: '超视距苍穹轨道天罚',
+      subtitle: '12米过肩龙颈导轨逐节爆亮 · 炮口三重电磁环轰落超视距天罚巨柱',
+      durationSec: 2.75,
+      archetype: 'orbital_kneel_snipe',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#84cc16',
+      secondaryHex: '#00f0ff',
+      apexLiftY: 0.0,
+      surgeZ: -0.62,
+      spinTurns: 0,
+      slashWaveCount: 0,
+      projectileCount: 3,
+      beamIntensity: 0.95,
+      beamOrigin: 'weapon_muzzle',
+      beamPitchRad: -0.19,
+      craterDepthM: 0.82,
+      coatWingFlare: 0.7,
+      constructMode: 'orbital_siege_cataclysm',
+    },
+  },
+
+  j_stegosaurus: {
+    characterId: 'j_stegosaurus',
+    tactical: {
+      id: 'ste_tac',
+      name: '拔刀斩·一闪赤雷',
+      subtitle: '居合半蹲极速出鞘 · 四刺尾重型太刀瞬劈炽红剑气',
+      durationSec: 1.38,
+      archetype: 'ninja_blink_cross',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#f97316',
+      secondaryHex: '#fef08a',
+      apexLiftY: 0.65,
+      surgeZ: 2.25,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0,
+      coatWingFlare: 0.8,
+    },
+    ultimate: {
+      id: 'ste_ult',
+      name: '十四骨板光轮万剑阵',
+      subtitle: '背后十四块菱形浮游骨板光轮齐射环斩 · 万剑归宗轰裂大地',
+      durationSec: 2.55,
+      archetype: 'blade_wheel_storm',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#fb923c',
+      secondaryHex: '#ef4444',
+      apexLiftY: 2.85,
+      surgeZ: 1.15,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.62,
+      coatWingFlare: 1.0,
+      constructMode: 'flying_sword_formation',
+    },
+  },
+
+  j_triceratops: {
+    characterId: 'j_triceratops',
+    tactical: {
+      id: 'tri_tac',
+      name: '头盾铁壁野蛮冲撞',
+      subtitle: '左臂三角龙头骨巨型塔盾顶前 · 40°侧倾掀翻岩刺破城猛撞',
+      durationSec: 1.52,
+      archetype: 'shield_ram_drill',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#38bdf8',
+      secondaryHex: '#cbd5e1',
+      apexLiftY: 0.25,
+      surgeZ: 2.45,
+      spinTurns: 0,
+      slashWaveCount: 1,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.38,
+      coatWingFlare: 0.4,
+      constructMode: 'tectonic_spike_eruption',
+    },
+    ultimate: {
+      id: 'tri_ult',
+      name: '三戟超频螺旋破城钻',
+      subtitle: '右臂三巨角合体钻头突破音爆云锥 · 贯地钻爆掀起九重裂地岩刺',
+      durationSec: 2.52,
+      archetype: 'shield_ram_drill',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#0ea5e9',
+      secondaryHex: '#f59e0b',
+      apexLiftY: 1.85,
+      surgeZ: 2.65,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.84,
+      coatWingFlare: 0.75,
+      constructMode: 'mach_piercer_lance',
+    },
+  },
+
+  j_velociraptor: {
+    characterId: 'j_velociraptor',
+    tactical: {
+      id: 'vel_tac',
+      name: 'Z字残影双反刃割喉',
+      subtitle: '55°贴地忍者折线瞬步 · 反握高频电弧双腕刃交叉一闪',
+      durationSec: 1.28,
+      archetype: 'ninja_blink_cross',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#34d399',
+      secondaryHex: '#a7f3d0',
+      apexLiftY: 1.35,
+      surgeZ: 2.55,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0,
+      coatWingFlare: 0.7,
+    },
+    ultimate: {
+      id: 'vel_ult',
+      name: '镰刀趾空翻影杀乱舞',
+      subtitle: '蹬地高空残影回旋 · 脚部巨型镰刀杀戮趾与双腕刃连环绝杀',
+      durationSec: 2.32,
+      archetype: 'ninja_blink_cross',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#10b981',
+      secondaryHex: '#38bdf8',
+      apexLiftY: 4.15,
+      surgeZ: 2.15,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.45,
+      coatWingFlare: 1.0,
+      constructMode: 'afterimage_blitz',
+    },
+  },
+
+  j_spinosaurus: {
+    characterId: 'j_spinosaurus',
+    tactical: {
+      id: 'spn_tac',
+      name: '六米分水戟怒涛横扫',
+      subtitle: '双手挥动6米分水长柄大戟 · 劈出深海等离子巨浪斩',
+      durationSec: 1.56,
+      archetype: 'cleave_whirlwind',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#0ea5e9',
+      secondaryHex: '#f97316',
+      apexLiftY: 0.95,
+      surgeZ: 1.75,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.36,
+      coatWingFlare: 0.85,
+    },
+    ultimate: {
+      id: 'spn_ult',
+      name: '死神火翼海皇裂渊斩',
+      subtitle: '双肩半月等离子死神火翼暴涨 · 腾空劈下分水巨戟蒸发大地',
+      durationSec: 2.65,
+      archetype: 'seismic_titan_crush',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#0284c7',
+      secondaryHex: '#fb923c',
+      apexLiftY: 4.85,
+      surgeZ: 1.65,
+      spinTurns: 0,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.78,
+      coatWingFlare: 1.0,
+      constructMode: 'tectonic_spike_eruption',
+    },
+  },
+
+  j_ankylosaurus: {
+    characterId: 'j_ankylosaurus',
+    tactical: {
+      id: 'ank_tac',
+      name: '擦地流星骨锤横扫',
+      subtitle: '拖地旋转重型尾骨流星锤猛力甩击 · 震起连环地底玄武岩刺',
+      durationSec: 1.62,
+      archetype: 'seismic_titan_crush',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#d97706',
+      secondaryHex: '#fde047',
+      apexLiftY: 0.35,
+      surgeZ: 1.25,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.54,
+      coatWingFlare: 0.3,
+      constructMode: 'tectonic_spike_eruption',
+    },
+    ultimate: {
+      id: 'ank_ult',
+      name: '玄武重壳缩地陨星砸',
+      subtitle: '1:1整块尖刺玄武背壳团身跃起高速旋转 · 泰山压顶崩裂九重地刺巨坑',
+      durationSec: 2.68,
+      archetype: 'seismic_titan_crush',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#f59e0b',
+      secondaryHex: '#ef4444',
+      apexLiftY: 5.2,
+      surgeZ: 1.35,
+      spinTurns: 2,
+      slashWaveCount: 1,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.9,
+      coatWingFlare: 0.5,
+      constructMode: 'tectonic_spike_eruption',
+    },
+  },
+
+  j_pteranodon: {
+    characterId: 'j_pteranodon',
+    tactical: {
+      id: 'pte_tac',
+      name: '展／收膜配平',
+      subtitle: '实际翼面自然交换升沉和速度，不留下风轨',
+      durationSec: 1.52,
+      archetype: 'aerial_strafe_dive',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#f43f5e',
+      secondaryHex: '#38bdf8',
+      apexLiftY: 2.25,
+      surgeZ: -0.45,
+      spinTurns: 0,
+      slashWaveCount: 0,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0,
+      coatWingFlare: 0.9,
+      constructMode: 'flying_sword_formation',
+    },
+    ultimate: {
+      id: 'pte_ult',
+      name: '斜降穿锋／弓上流矢',
+      subtitle: '兽形喙触壳；机形由实体出弦口沿当前姿态飞行',
+      durationSec: 2.58,
+      archetype: 'aerial_strafe_dive',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#e11d48',
+      secondaryHex: '#fda4af',
+      apexLiftY: 5.6,
+      surgeZ: -0.7,
+      spinTurns: 0,
+      slashWaveCount: 0,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.68,
+      coatWingFlare: 1.0,
+      constructMode: 'mach_piercer_lance',
+    },
+  },
+
+  j_dilophosaurus: {
+    characterId: 'j_dilophosaurus',
+    tactical: {
+      id: 'dil_tac',
+      name: '亮扇引拍',
+      subtitle: '两形在实体扇展开时接拍，不标敌',
+      durationSec: 1.48,
+      archetype: 'blade_wheel_storm',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#a855f7',
+      secondaryHex: '#4ade80',
+      apexLiftY: 1.25,
+      surgeZ: 1.35,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0,
+      coatWingFlare: 0.95,
+      constructMode: 'vortex_whip_dome',
+    },
+    ultimate: {
+      id: 'dil_ult',
+      name: '接拍切扇',
+      subtitle: '早同侧快合，晚反侧翻扇，只认实际扇缘',
+      durationSec: 2.52,
+      archetype: 'jaw_plasma_roar',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#9333ea',
+      secondaryHex: '#22c55e',
+      apexLiftY: 2.15,
+      surgeZ: 0.35,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0.82,
+      beamOrigin: 'head_roar',
+      beamPitchRad: -0.22,
+      craterDepthM: 0.56,
+      coatWingFlare: 1.0,
+      constructMode: 'vortex_whip_dome',
+    },
+  },
+
+  j_parasaurolophus: {
+    characterId: 'j_parasaurolophus',
+    tactical: {
+      id: 'par_tac',
+      name: '听管对拍',
+      subtitle: '双形落足测冠管，以当下管瓣开始应答时窗',
+      durationSec: 1.54,
+      archetype: 'orbital_kneel_snipe',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#22d3ee',
+      secondaryHex: '#818cf8',
+      apexLiftY: 0.15,
+      surgeZ: -0.38,
+      spinTurns: 0,
+      slashWaveCount: 0,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.32,
+      coatWingFlare: 0.5,
+      constructMode: 'taichi_bagua_domain',
+    },
+    ultimate: {
+      id: 'par_ult',
+      name: '首波应答',
+      subtitle: '从当前实际冠管口沿实轴发出有限前锋，截停在第一具活靶',
+      durationSec: 2.62,
+      archetype: 'orbital_kneel_snipe',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#06b6d4',
+      secondaryHex: '#a855f7',
+      apexLiftY: 0.35,
+      surgeZ: -0.58,
+      spinTurns: 0,
+      slashWaveCount: 0,
+      projectileCount: 0,
+      beamIntensity: 0.88,
+      beamOrigin: 'weapon_muzzle',
+      beamPitchRad: -0.20,
+      craterDepthM: 0.74,
+      coatWingFlare: 0.85,
+      constructMode: 'taichi_bagua_domain',
+    },
+  },
+
+  j_allosaurus: {
+    characterId: 'j_allosaurus',
+    tactical: {
+      id: 'all_tac',
+      name: '合口贴壳',
+      subtitle: '双形以真实颚架或扣具靠近；未贴壳不留敌方记录',
+      durationSec: 1.5,
+      archetype: 'cleave_whirlwind',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#ef4444',
+      secondaryHex: '#f97316',
+      apexLiftY: 1.45,
+      surgeZ: 2.15,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.42,
+      coatWingFlare: 0.65,
+      constructMode: 'apex_spectral_claw',
+    },
+    ultimate: {
+      id: 'all_ult',
+      name: '贴壳反剪',
+      subtitle: '只有当前壳面挡住扣具才进入反剪；本体部件接触，不延伸地面线路',
+      durationSec: 2.58,
+      archetype: 'seismic_titan_crush',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#dc2626',
+      secondaryHex: '#fbbf24',
+      apexLiftY: 4.35,
+      surgeZ: 1.85,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.82,
+      coatWingFlare: 0.95,
+      constructMode: 'apex_spectral_claw',
+    },
+  },
+
+  // ===================== 3. 猛兽军团 (7) =====================
+  b_sabertooth: {
+    characterId: 'b_sabertooth',
+    tactical: {
+      id: 'sab_tac',
+      name: '二天一流冰弧十字斩',
+      subtitle: '孤高剑圣瞬步欺身 · 一长一短冰蓝电弧双弯刀交错寒光斩',
+      durationSec: 1.38,
+      archetype: 'ninja_blink_cross',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#38bdf8',
+      secondaryHex: '#fbbf24',
+      apexLiftY: 1.15,
+      surgeZ: 2.25,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0,
+      coatWingFlare: 0.65,
+      constructMode: 'afterimage_blitz',
+    },
+    ultimate: {
+      id: 'sab_ult',
+      name: '霜牙绝影双刀乱舞',
+      subtitle: '反曲虎腿蹬空旋斩 · 二天一流冰蓝剑齿弯刀幻化十二柄寒霜飞刃绝阵',
+      durationSec: 2.45,
+      archetype: 'blade_wheel_storm',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#00e5ff',
+      secondaryHex: '#e0f2fe',
+      apexLiftY: 3.95,
+      surgeZ: 2.05,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.52,
+      coatWingFlare: 0.95,
+      constructMode: 'flying_sword_formation',
+    },
+  },
+
+  b_tiger: {
+    characterId: 'b_tiger',
+    tactical: {
+      id: 'tig_tac',
+      name: '走步移重',
+      subtitle: '由真实前步换承，随后短窗口可借步',
+      durationSec: .88,
+      archetype: 'boxer_bob_uppercut',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#f97316',
+      secondaryHex: '#facc15',
+      apexLiftY: 0,
+      surgeZ: 0,
+      spinTurns: 0,
+      slashWaveCount: 0,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0,
+      coatWingFlare: 0,
+    },
+    ultimate: {
+      id: 'tig_ult',
+      name: '虎爪借步',
+      subtitle: '承掌完整才伸出真实爪尖，无远程判定',
+      durationSec: 1.25,
+      archetype: 'seismic_titan_crush',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#fb923c',
+      secondaryHex: '#fef08a',
+      apexLiftY: 0,
+      surgeZ: 0,
+      spinTurns: 0,
+      slashWaveCount: 0,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0,
+      coatWingFlare: 0,
+    },
+  },
+
+  b_chimp: {
+    characterId: 'b_chimp',
+    tactical: {
+      id: 'chi_tac',
+      name: '扣环交承',
+      subtitle: '实体腕部合承，带真实承点，保持同侧与站位',
+      durationSec: 1.44,
+      archetype: 'seismic_titan_crush',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#38bdf8',
+      secondaryHex: '#94a3b8',
+      apexLiftY: 0,
+      surgeZ: 0.75,
+      spinTurns: 0,
+      slashWaveCount: 0,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0,
+      coatWingFlare: 0,
+    },
+    ultimate: {
+      id: 'chi_ult',
+      name: '对撑回拳',
+      subtitle: '从真承点带动短腕，只有实体触及当前对手才结算',
+      durationSec: 1.62,
+      archetype: 'seismic_titan_crush',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#60a5fa',
+      secondaryHex: '#f97316',
+      apexLiftY: 0,
+      surgeZ: 1.45,
+      spinTurns: 0,
+      slashWaveCount: 0,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0,
+      coatWingFlare: 0,
+    },
+  },
+
+  b_wolfdog: {
+    characterId: 'b_wolfdog',
+    tactical: {
+      id: 'wol_tac',
+      name: '侧滑跪射电磁犬首炮',
+      subtitle: '仿生反曲爪腿侧滑急停单膝跪地 · 左臂机械犬首电磁炮精准速射',
+      durationSec: 1.44,
+      archetype: 'orbital_kneel_snipe',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#38bdf8',
+      secondaryHex: '#f43f5e',
+      apexLiftY: 0.25,
+      surgeZ: 1.15,
+      spinTurns: 0,
+      slashWaveCount: 0,
+      projectileCount: 3,
+      beamIntensity: 0,
+      craterDepthM: 0.34,
+      coatWingFlare: 0.55,
+      constructMode: 'mach_piercer_lance',
+    },
+    ultimate: {
+      id: 'wol_ult',
+      name: '雷达全锁蜂群导弹雨',
+      subtitle: '360°雷达耳锁定全屏目标 · 右肩六联装微型导弹巢与犬首炮齐射',
+      durationSec: 2.48,
+      archetype: 'orbital_kneel_snipe',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#0ea5e9',
+      secondaryHex: '#fb7185',
+      apexLiftY: 0.55,
+      surgeZ: -0.45,
+      spinTurns: 0,
+      slashWaveCount: 0,
+      projectileCount: 6,
+      beamIntensity: 0.82,
+      beamOrigin: 'weapon_muzzle',
+      beamPitchRad: -0.22,
+      craterDepthM: 0.66,
+      coatWingFlare: 0.9,
+      constructMode: 'orbital_siege_cataclysm',
+    },
+  },
+
+  b_rhino: {
+    characterId: 'b_rhino',
+    tactical: {
+      id: 'rhi_tac',
+      name: '双腰六管加特林火风暴',
+      subtitle: '重装堡垒稳扎地面 · 双手腰间两挺旋转六管火神炮金属风暴压制',
+      durationSec: 1.58,
+      archetype: 'orbital_kneel_snipe',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#fb923c',
+      secondaryHex: '#facc15',
+      apexLiftY: 0.0,
+      surgeZ: -0.32,
+      spinTurns: 0,
+      slashWaveCount: 0,
+      projectileCount: 4,
+      beamIntensity: 0,
+      craterDepthM: 0.38,
+      coatWingFlare: 0.4,
+      constructMode: 'mach_piercer_lance',
+    },
+    ultimate: {
+      id: 'rhi_ult',
+      name: '螺旋犀角重装破城冲锋',
+      subtitle: '胸前巨型螺旋钻角突破马赫音爆锥 · 重装狂奔掀起裂地岩刺粉碎防线',
+      durationSec: 2.6,
+      archetype: 'shield_ram_drill',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#f97316',
+      secondaryHex: '#ef4444',
+      apexLiftY: 0.45,
+      surgeZ: 2.65,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.82,
+      coatWingFlare: 0.75,
+      constructMode: 'mach_piercer_lance',
+    },
+  },
+
+  b_panda: {
+    characterId: 'b_panda',
+    tactical: {
+      id: 'pan_tac',
+      name: '太极云手推山掌',
+      subtitle: '圆腹卸力沉稳画弧 · 脚下展开翠玉阴阳八卦气场震退强敌',
+      durationSec: 1.55,
+      archetype: 'taichi_qi_burst',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#34d399',
+      secondaryHex: '#f8fafc',
+      apexLiftY: 0.45,
+      surgeZ: 0.95,
+      spinTurns: 0,
+      slashWaveCount: 1,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.36,
+      coatWingFlare: 0.6,
+      constructMode: 'taichi_bagua_domain',
+    },
+    ultimate: {
+      id: 'pan_ult',
+      name: '乾坤翠竹阴阳镇世诀',
+      subtitle: '电磁翠竹长棍横扫千军 + 九米太极八卦圣域引爆宗师级翡翠冲击巨坑',
+      durationSec: 2.62,
+      archetype: 'taichi_qi_burst',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#10b981',
+      secondaryHex: '#e2e8f0',
+      apexLiftY: 3.25,
+      surgeZ: 1.35,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.76,
+      coatWingFlare: 0.95,
+      constructMode: 'taichi_bagua_domain',
+    },
+  },
+
+  b_rabbit: {
+    characterId: 'b_rabbit',
+    tactical: {
+      id: 'rab_tac',
+      name: '月影弹簧闪电连环踢',
+      subtitle: '液压弹簧反曲长腿瞬发蹬跃 · 半空连环回旋音速腿刃斩',
+      durationSec: 1.34,
+      archetype: 'ninja_blink_cross',
+      cameraLock: 'aerial_sky_track',
+      primaryHex: '#f472b6',
+      secondaryHex: '#38bdf8',
+      apexLiftY: 3.15,
+      surgeZ: 1.95,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0,
+      coatWingFlare: 0.85,
+    },
+    ultimate: {
+      id: 'rab_ult',
+      name: '广寒双耳刃骑士陨星踢',
+      subtitle: '弹射跃入高空化作粉色流光钻 · 1.8米V字兔耳剪刃与骑士飞踢贯地',
+      durationSec: 2.42,
+      archetype: 'aerial_strafe_dive',
+      cameraLock: 'aerial_sky_track',
+      primaryHex: '#ec4899',
+      secondaryHex: '#a855f7',
+      apexLiftY: 6.2,
+      surgeZ: 2.05,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.72,
+      coatWingFlare: 1.0,
+      constructMode: 'mach_piercer_lance',
+    },
+  },
+
+  // ===================== 4. 虫蛇飞鲸 (8) =====================
+  b_scorpion: {
+    characterId: 'b_scorpion',
+    tactical: {
+      id: 'sco_tac',
+      name: '双螯锯齿液压粉碎夹',
+      subtitle: '低伏魔神狂暴前扑 · 两只旋转锯齿液压重钳交叉剪碎重甲',
+      durationSec: 1.48,
+      archetype: 'pincer_stinger_overstrike',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#eab308',
+      secondaryHex: '#a855f7',
+      apexLiftY: 0.55,
+      surgeZ: 1.85,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.42,
+      coatWingFlare: 0.65,
+      constructMode: 'scorpion_venom_lance',
+    },
+    ultimate: {
+      id: 'sco_ult',
+      name: '过顶毒尾紫电狙击贯杀',
+      subtitle: '双旋转三爪液压重钳锚地 · 九节倒卷毒尾拉满弓弦轰出剧毒紫金电浆贯杀枪',
+      durationSec: 2.58,
+      archetype: 'pincer_stinger_overstrike',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#c084fc',
+      secondaryHex: '#facc15',
+      apexLiftY: 0.25,
+      surgeZ: -0.35,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0.92,
+      beamOrigin: 'overhead_stinger',
+      beamPitchRad: -0.24,
+      craterDepthM: 0.76,
+      coatWingFlare: 1.0,
+      constructMode: 'scorpion_venom_lance',
+    },
+  },
+
+  b_centipede: {
+    characterId: 'b_centipede',
+    tactical: {
+      id: 'cen_tac',
+      name: '电磁九节长鞭横扫',
+      subtitle: 'S形外露金属战脊诡异扭动 · 垂地赤电九节鞭卷起螺旋鞭狱',
+      durationSec: 1.48,
+      archetype: 'asura_six_arm_lash',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#ef4444',
+      secondaryHex: '#fbbf24',
+      apexLiftY: 0.85,
+      surgeZ: 1.65,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.32,
+      coatWingFlare: 0.85,
+      constructMode: 'vortex_whip_dome',
+    },
+    ultimate: {
+      id: 'cen_ult',
+      name: '六臂阿修罗猩红镰狱',
+      subtitle: '六条阿修罗战臂猩红弯刀与九节电鞭360°狂魔旋风绞杀穹顶',
+      durationSec: 2.52,
+      archetype: 'asura_six_arm_lash',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#dc2626',
+      secondaryHex: '#f97316',
+      apexLiftY: 2.95,
+      surgeZ: 1.95,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.68,
+      coatWingFlare: 1.0,
+      constructMode: 'vortex_whip_dome',
+    },
+  },
+
+  b_cobra: {
+    characterId: 'b_cobra',
+    tactical: {
+      id: 'cob_tac',
+      name: '双持毒牙淬毒幻影刺',
+      subtitle: '无足三圈盘蛇底座弹射残影欺身 · 双手淬毒细刺剑疾风百连突刺',
+      durationSec: 1.44,
+      archetype: 'naga_hypnotic_fangs',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#10b981',
+      secondaryHex: '#eab308',
+      apexLiftY: 0.45,
+      surgeZ: 1.95,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0,
+      coatWingFlare: 0.75,
+      constructMode: 'afterimage_blitz',
+    },
+    ultimate: {
+      id: 'cob_ult',
+      name: '法老蛇皇催眠噬魂吐息',
+      subtitle: '法老皇冠颈兜全展盘蛇毒阵 · 竖瞳催眠结界与幽翠剧毒电浆洪流',
+      durationSec: 2.58,
+      archetype: 'naga_hypnotic_fangs',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#10b981',
+      secondaryHex: '#a855f7',
+      apexLiftY: 0.95,
+      surgeZ: 0.25,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0.88,
+      beamOrigin: 'head_roar',
+      beamPitchRad: -0.22,
+      craterDepthM: 0.66,
+      coatWingFlare: 1.0,
+      constructMode: 'vortex_whip_dome',
+    },
+  },
+
+  b_bat: {
+    characterId: 'b_bat',
+    tactical: {
+      id: 'bat_tac',
+      name: '猩红鬼爪暗紫脉冲弹',
+      subtitle: '哥特伯爵披风一掀残影瞬移 · 右手猩红鬼爪撕裂暗紫声呐场',
+      durationSec: 1.46,
+      archetype: 'aerial_strafe_dive',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#c084fc',
+      secondaryHex: '#f43f5e',
+      apexLiftY: 1.85,
+      surgeZ: 0.95,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.34,
+      coatWingFlare: 0.9,
+      constructMode: 'apex_spectral_claw',
+    },
+    ultimate: {
+      id: 'bat_ult',
+      name: '血月伯爵超声波湮灭夜曲',
+      subtitle: '高领蝠翼礼服暴展遮天 · 浮空展开暗紫高频声呐穹顶与血月音波巨束',
+      durationSec: 2.58,
+      archetype: 'aerial_strafe_dive',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#9333ea',
+      secondaryHex: '#e11d48',
+      apexLiftY: 4.25,
+      surgeZ: -0.45,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0.86,
+      beamOrigin: 'head_roar',
+      beamPitchRad: -0.25,
+      craterDepthM: 0.68,
+      coatWingFlare: 1.0,
+      constructMode: 'taichi_bagua_domain',
+    },
+  },
+
+  b_owl: {
+    characterId: 'b_owl',
+    tactical: {
+      id: 'owl_tac',
+      name: '燕尾风衣暴展羽镖雨',
+      subtitle: '270°转首星瞳锁定 · 合拢的苍金风衣瞬间暴展操控十二柄3D黄金羽刃剑阵',
+      durationSec: 1.52,
+      archetype: 'blade_wheel_storm',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#f59e0b',
+      secondaryHex: '#f8fafc',
+      apexLiftY: 1.95,
+      surgeZ: -0.35,
+      spinTurns: 0,
+      slashWaveCount: 1,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0,
+      coatWingFlare: 1.0,
+      constructMode: 'flying_sword_formation',
+    },
+    ultimate: {
+      id: 'owl_ult',
+      name: '苍金星瞳无声暗杀绝阵',
+      subtitle: '静音羽茧升空瞬移 · 十二柄黄金浮游羽刃天罗剑雨无声处决',
+      durationSec: 2.52,
+      archetype: 'blade_wheel_storm',
+      cameraLock: 'aerial_sky_track',
+      primaryHex: '#fbbf24',
+      secondaryHex: '#38bdf8',
+      apexLiftY: 4.45,
+      surgeZ: 1.65,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.54,
+      coatWingFlare: 1.0,
+      constructMode: 'flying_sword_formation',
+    },
+  },
+
+  cyber_falcon: {
+    characterId: 'cyber_falcon',
+    tactical: {
+      id: 'fal_tac',
+      name: 'X翼加力双腕光刀掠斩',
+      subtitle: '背后X型四刀翼蓝白离子全开 · 贴空高速残影俯冲双腕光刀交叉斩',
+      durationSec: 1.44,
+      archetype: 'aerial_strafe_dive',
+      cameraLock: 'aerial_sky_track',
+      primaryHex: '#22d3ee',
+      secondaryHex: '#38bdf8',
+      apexLiftY: 2.45,
+      surgeZ: 2.35,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0,
+      coatWingFlare: 0.95,
+      constructMode: 'afterimage_blitz',
+    },
+    ultimate: {
+      id: 'fal_ult',
+      name: '苍穹音爆俯冲X字天翔斩',
+      subtitle: '垂直拔升突破三层马赫音爆云锥 · X型四片刀翼化作穿云光矛轰穿地面',
+      durationSec: 2.52,
+      archetype: 'aerial_strafe_dive',
+      cameraLock: 'aerial_sky_track',
+      primaryHex: '#00f0ff',
+      secondaryHex: '#60a5fa',
+      apexLiftY: 5.85,
+      surgeZ: 2.15,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.74,
+      coatWingFlare: 1.0,
+      constructMode: 'mach_piercer_lance',
+    },
+  },
+
+  b_crane: {
+    characterId: 'b_crane',
+    tactical: {
+      id: 'cra_tac',
+      name: '白金水袖御风飞剑刺',
+      subtitle: '单足鹤立轻拂白金水袖 · 右手剑指遥催十二柄青锋飞剑化虹环绕贯敌',
+      durationSec: 1.54,
+      archetype: 'immortal_flying_sword',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#2dd4bf',
+      secondaryHex: '#f87171',
+      apexLiftY: 1.35,
+      surgeZ: 0.45,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0,
+      coatWingFlare: 0.9,
+      constructMode: 'flying_sword_formation',
+    },
+    ultimate: {
+      id: 'cra_ult',
+      name: '丹顶剑仙万剑归宗诀',
+      subtitle: '九头身剑仙踏云飞升 · 十二柄3D青锋飞剑悬空列阵倾泻九天斩仙剑雨',
+      durationSec: 2.62,
+      archetype: 'immortal_flying_sword',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#5eead4',
+      secondaryHex: '#ef4444',
+      apexLiftY: 4.35,
+      surgeZ: 0.55,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.58,
+      coatWingFlare: 1.0,
+      constructMode: 'flying_sword_formation',
+    },
+  },
+
+  b_whale: {
+    characterId: 'b_whale',
+    tactical: {
+      id: 'wha_tac',
+      name: '双臂深水重锤震海击',
+      subtitle: '百吨穹顶重盾护身 · 双臂胸鳍水压重锤轰击地面展开深海漩涡力场',
+      durationSec: 1.62,
+      archetype: 'seismic_titan_crush',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#38bdf8',
+      secondaryHex: '#0284c7',
+      apexLiftY: 0.85,
+      surgeZ: 1.25,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.58,
+      coatWingFlare: 0.65,
+      constructMode: 'whale_abyssal_maelstrom',
+    },
+    ultimate: {
+      id: 'wha_ult',
+      name: '沧溟巨鲲跃水海啸灭',
+      subtitle: '百吨深海泰坦破浪跃升 · 双涡轮深水重锤引爆深渊高压海啸龙卷与空泡震波',
+      durationSec: 2.75,
+      archetype: 'seismic_titan_crush',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#0ea5e9',
+      secondaryHex: '#38f2ff',
+      apexLiftY: 4.95,
+      surgeZ: 1.45,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.92,
+      coatWingFlare: 1.0,
+      constructMode: 'whale_abyssal_maelstrom',
+    },
+  },
+
+  // ===================== 5. 代表性王牌巨兽扩展 (4) =====================
+  b_lion: {
+    characterId: 'b_lion',
+    tactical: {
+      id: 'lio_tac',
+      name: '烈日金鬃·王者十字裂斩',
+      subtitle: '胸口雄狮金鬃炸裂怒吼 · 双手烈阳圣剑凌空扑击斩出赤金十字烈焰波',
+      durationSec: 1.66,
+      archetype: 'cleave_whirlwind',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#f59e0b',
+      secondaryHex: '#ef4444',
+      apexLiftY: 1.85,
+      surgeZ: 2.35,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.34,
+      coatWingFlare: 0.85,
+      constructMode: 'apex_spectral_claw',
+    },
+    ultimate: {
+      id: 'lio_ult',
+      name: '狮王圣剑·黄金日冕咆哮灭',
+      subtitle: '胸口狮首解锁金焰咆哮 · 黄金圣剑引爆烈日日冕巨束与王权陨坑',
+      durationSec: 2.68,
+      archetype: 'jaw_plasma_roar',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#fbbf24',
+      secondaryHex: '#f97316',
+      apexLiftY: 2.45,
+      surgeZ: 1.75,
+      spinTurns: 0,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.86,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.18,
+      craterDepthM: 0.78,
+      coatWingFlare: 1.0,
+      constructMode: 'apex_spectral_claw',
+    },
+  },
+
+  b_elephant: {
+    characterId: 'b_elephant',
+    tactical: {
+      id: 'ele_tac',
+      name: '低鼻挂送',
+      subtitle: '沿着地面阵线架身，长鼻只在所选侧实际触到低处目标才改变它的巡行线。',
+      durationSec: 1.68,
+      archetype: 'shield_ram_drill',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#38bdf8',
+      secondaryHex: '#e2e8f0',
+      apexLiftY: 0,
+      surgeZ: 0,
+      spinTurns: 0,
+      slashWaveCount: 0,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0,
+      coatWingFlare: 0,
+    },
+    ultimate: {
+      id: 'ele_ult',
+      name: '塔门截线',
+      subtitle: '稳定双柱，单侧真实戟锋截线；反向盾架稳，另一条路线仍可绕过。',
+      durationSec: 2.78,
+      archetype: 'seismic_titan_crush',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#0ea5e9',
+      secondaryHex: '#bae6fd',
+      apexLiftY: 0,
+      surgeZ: 0,
+      spinTurns: 0,
+      slashWaveCount: 0,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0,
+      coatWingFlare: 0,
+    },
+  },
+
+  b_shark: {
+    characterId: 'b_shark',
+    tactical: {
+      id: 'shk_tac',
+      name: '右臂鲨颚·破浪锯齿狂噬冲',
+      subtitle: '深渊涡流推进极速突进 · 右臂巨鲨咬合拳与背鳍锯刃交叉撕裂装甲',
+      durationSec: 1.58,
+      archetype: 'ninja_blink_cross',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#06b6d4',
+      secondaryHex: '#f43f5e',
+      apexLiftY: 1.35,
+      surgeZ: 3.15,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.38,
+      coatWingFlare: 0.78,
+      constructMode: 'afterimage_blitz',
+    },
+    ultimate: {
+      id: 'shk_ult',
+      name: '噬渊巨齿·血海狂鲨旋涡绞',
+      subtitle: '巨齿鲨皇跃出深渊水幕 · 360°螺旋涡流绞杀咬合轰出深海裂谷',
+      durationSec: 2.66,
+      archetype: 'coiled_dragon_ascent',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#0284c7',
+      secondaryHex: '#fb7185',
+      apexLiftY: 4.65,
+      surgeZ: 2.45,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.84,
+      coatWingFlare: 1.0,
+      constructMode: 'vortex_whip_dome',
+    },
+  },
+
+  b_peacock: {
+    characterId: 'b_peacock',
+    tactical: {
+      id: 'pea_tac',
+      name: '翠金开屏·孔雀折扇旋风舞',
+      subtitle: '背后180°百眼尾屏瞬间怒放 · 琉璃折扇挥洒十二翎羽剑气横扫全场',
+      durationSec: 1.64,
+      archetype: 'blade_wheel_storm',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#10b981',
+      secondaryHex: '#f59e0b',
+      apexLiftY: 1.65,
+      surgeZ: 1.45,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0,
+      coatWingFlare: 1.0,
+      constructMode: 'flying_sword_formation',
+    },
+    ultimate: {
+      id: 'pea_ult',
+      name: '百眼圣辉·琉璃千羽万剑阵',
+      subtitle: '仙君凌空展开百眼圣辉光轮 · 漫天翠金孔雀翎化作万剑流光洗礼大地',
+      durationSec: 2.72,
+      archetype: 'immortal_flying_sword',
+      cameraLock: 'aerial_sky_track',
+      primaryHex: '#10b981',
+      secondaryHex: '#38bdf8',
+      apexLiftY: 4.35,
+      surgeZ: 1.15,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.52,
+      coatWingFlare: 1.0,
+      constructMode: 'flying_sword_formation',
+    },
+  },
+
+  // ===================== 6. 🌊 深海海洋新生五将 (5) =====================
+  m_octopus: {
+    characterId: 'm_octopus',
+    tactical: {
+      id: 'oct_tac',
+      name: '八腕高压·幽蓝涡流鞭狱',
+      subtitle: '悬浮触须王座高速旋身 · 双持流体电磁触鞭卷起深海高压水涡横扫全场',
+      durationSec: 1.62,
+      archetype: 'asura_six_arm_lash',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#a855f7',
+      secondaryHex: '#22d3ee',
+      apexLiftY: 1.45,
+      surgeZ: 2.15,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.36,
+      coatWingFlare: 0.92,
+      constructMode: 'vortex_whip_dome',
+    },
+    ultimate: {
+      id: 'oct_ult',
+      name: '深渊触皇·克苏鲁海渊大漩涡',
+      subtitle: '声呐光环全开引爆深海黑潮 · 八条巨型触腕释放超高压海渊大漩涡吞噬万钧',
+      durationSec: 2.74,
+      archetype: 'coiled_dragon_ascent',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#9333ea',
+      secondaryHex: '#06b6d4',
+      apexLiftY: 4.15,
+      surgeZ: 1.65,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.84,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.20,
+      craterDepthM: 0.86,
+      coatWingFlare: 1.0,
+      constructMode: 'whale_abyssal_maelstrom',
+    },
+  },
+
+  m_mantaray: {
+    characterId: 'm_mantaray',
+    tactical: {
+      id: 'man_tac',
+      name: '沧穹水翼·超空泡音速掠斩',
+      subtitle: '7.6米菱形水翼贴海低空急掠 · 三叉水刃矛切开双道蓝白空泡斩击波',
+      durationSec: 1.54,
+      archetype: 'aerial_strafe_dive',
+      cameraLock: 'aerial_sky_track',
+      primaryHex: '#22d3ee',
+      secondaryHex: '#38bdf8',
+      apexLiftY: 2.65,
+      surgeZ: 3.15,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.28,
+      coatWingFlare: 1.0,
+      constructMode: 'afterimage_blitz',
+    },
+    ultimate: {
+      id: 'man_ult',
+      name: '沧穹女武神·深海流星水翼穿刺',
+      subtitle: '水翼女武神腾跃至深渊海面高空 · 携超空泡流星激流俯冲贯通海床裂谷',
+      durationSec: 2.66,
+      archetype: 'aerial_strafe_dive',
+      cameraLock: 'aerial_sky_track',
+      primaryHex: '#06b6d4',
+      secondaryHex: '#e0f2fe',
+      apexLiftY: 5.45,
+      surgeZ: 2.85,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.82,
+      beamOrigin: 'weapon_muzzle',
+      beamPitchRad: -0.24,
+      craterDepthM: 0.84,
+      coatWingFlare: 1.0,
+      constructMode: 'mach_piercer_lance',
+    },
+  },
+
+  m_crab: {
+    characterId: 'm_crab',
+    tactical: {
+      id: 'crb_tac',
+      name: '霸海铁螯·液压双钳裂地夹',
+      subtitle: '2.4米宽体攻城蟹堡沉腰扎马 · 非对称液压粉碎巨钳交叉砸裂玄武岩海床',
+      durationSec: 1.62,
+      archetype: 'pincer_stinger_overstrike',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#ef4444',
+      secondaryHex: '#f59e0b',
+      apexLiftY: 0.55,
+      surgeZ: 2.05,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.58,
+      coatWingFlare: 0.78,
+      constructMode: 'tectonic_spike_eruption',
+    },
+    ultimate: {
+      id: 'crb_ult',
+      name: '深海帝王·万钧高压沸渊震',
+      subtitle: '双巨螯积蓄深海热泉高压蒸汽 · 凌空重锤砸击引发海底火山裂隙连环爆发',
+      durationSec: 2.74,
+      archetype: 'seismic_titan_crush',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#dc2626',
+      secondaryHex: '#fb923c',
+      apexLiftY: 4.25,
+      surgeZ: 1.55,
+      spinTurns: 0,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.96,
+      coatWingFlare: 0.95,
+      constructMode: 'tectonic_spike_eruption',
+    },
+  },
+
+  m_seahorse: {
+    characterId: 'm_seahorse',
+    tactical: {
+      id: 'sea_tac',
+      name: '翠麟枪骑·螺旋水柱连环突',
+      subtitle: '高频扇动翡翠背鳍瞬移掠空 · 2.8米珊瑚螺旋长枪刺出三段青翠水涡枪芒',
+      durationSec: 1.56,
+      archetype: 'shield_ram_drill',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#10b981',
+      secondaryHex: '#22d3ee',
+      apexLiftY: 1.75,
+      surgeZ: 2.95,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.28,
+      coatWingFlare: 0.92,
+      constructMode: 'mach_piercer_lance',
+    },
+    ultimate: {
+      id: 'sea_ult',
+      name: '龙宫海龙·翠羽万泉御枪阵',
+      subtitle: '翠麟海龙凌空盘旋唤醒龙宫水脉 · 漫天珊瑚枪阵与翡翠水流柱轰贯海渊',
+      durationSec: 2.68,
+      archetype: 'immortal_flying_sword',
+      cameraLock: 'aerial_sky_track',
+      primaryHex: '#34d399',
+      secondaryHex: '#38bdf8',
+      apexLiftY: 4.55,
+      surgeZ: 1.85,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.78,
+      beamOrigin: 'weapon_muzzle',
+      beamPitchRad: -0.20,
+      craterDepthM: 0.68,
+      coatWingFlare: 1.0,
+      constructMode: 'flying_sword_formation',
+    },
+  },
+
+  m_anglerfish: {
+    characterId: 'm_anglerfish',
+    tactical: {
+      id: 'ang_tac',
+      name: '幽渊提灯·暗流针牙噬渊斩',
+      subtitle: '过顶荧光诱饵爆闪致盲强光 · 佝偻狂战士暗影突进挥动吞渊巨颚撕裂目标',
+      durationSec: 1.58,
+      archetype: 'ninja_blink_cross',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#f59e0b',
+      secondaryHex: '#06b6d4',
+      apexLiftY: 1.15,
+      surgeZ: 2.85,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.42,
+      coatWingFlare: 0.85,
+      constructMode: 'apex_spectral_claw',
+    },
+    ultimate: {
+      id: 'ang_ult',
+      name: '深渊灯魔·极昼诱光灭世吞',
+      subtitle: '头顶提灯聚能化作深渊极昼耀斑 · 巨颚张开咆哮喷出金蓝深海等离子巨束',
+      durationSec: 2.72,
+      archetype: 'jaw_plasma_roar',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#fbbf24',
+      secondaryHex: '#0ea5e9',
+      apexLiftY: 2.25,
+      surgeZ: 1.45,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0.92,
+      beamOrigin: 'head_roar',
+      beamPitchRad: -0.18,
+      craterDepthM: 0.82,
+      coatWingFlare: 1.0,
+      constructMode: 'whale_abyssal_maelstrom',
+    },
+  },
+
+  m_jellyfish: {
+    characterId: 'm_jellyfish',
+    tactical: {
+      id: 'jel_tac',
+      name: '荧光水母·百丝雷网涟漪舞',
+      subtitle: '半透明伞盖剧烈脉动释放环形光晕 · 双持刺丝光鞭编织深海神经电流缚网',
+      durationSec: 1.62,
+      archetype: 'asura_six_arm_lash',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#38bdf8',
+      secondaryHex: '#c084fc',
+      apexLiftY: 2.45,
+      surgeZ: 1.35,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.25,
+      coatWingFlare: 1.0,
+      constructMode: 'vortex_whip_dome',
+    },
+    ultimate: {
+      id: 'jel_ult',
+      name: '海渊神谕·极光水母星穹爆',
+      subtitle: '悬浮水母神谕升空360°绽放巨型荧光伞幕 · 降下覆盖海床的极光水母刺丝雷暴',
+      durationSec: 2.75,
+      archetype: 'aerial_strafe_dive',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#22d3ee',
+      secondaryHex: '#a855f7',
+      apexLiftY: 4.85,
+      surgeZ: 0.85,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.88,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.22,
+      craterDepthM: 0.72,
+      coatWingFlare: 1.0,
+      constructMode: 'whale_abyssal_maelstrom',
+    },
+  },
+
+  m_nautilus: {
+    characterId: 'm_nautilus',
+    tactical: {
+      id: 'nau_tac',
+      name: '黄金螺盾·对数螺旋钻突刺',
+      subtitle: '双肩巨型鹦鹉螺壳涡轮增压喷流 · 右手持黄金螺旋钻枪破浪螺旋贯穿',
+      durationSec: 1.56,
+      archetype: 'shield_ram_drill',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#f59e0b',
+      secondaryHex: '#38bdf8',
+      apexLiftY: 0.85,
+      surgeZ: 2.95,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.56,
+      coatWingFlare: 0.85,
+      constructMode: 'mach_piercer_lance',
+    },
+    ultimate: {
+      id: 'nau_ult',
+      name: '深海压载·斐波那契巨螺炮',
+      subtitle: '双螺壳气室满压展开黄金螺旋力场 · 左臂压载水流炮轰出超高压深海涡流巨束',
+      durationSec: 2.68,
+      archetype: 'orbital_kneel_snipe',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#fbbf24',
+      secondaryHex: '#0ea5e9',
+      apexLiftY: 1.35,
+      surgeZ: -0.45,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0.94,
+      beamOrigin: 'weapon_muzzle',
+      beamPitchRad: -0.18,
+      craterDepthM: 0.84,
+      coatWingFlare: 1.0,
+      constructMode: 'taichi_bagua_domain',
+    },
+  },
+
+  m_orca: {
+    characterId: 'm_orca',
+    tactical: {
+      id: 'orc_tac',
+      name: '虎鲸破浪·镰刀背鳍斩浪击',
+      subtitle: '黑曜虎鲸高速跃水俯冲 · 右臂1.55米巨型镰刀背鳍水刃劈开深海激流',
+      durationSec: 1.48,
+      archetype: 'cleave_whirlwind',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#0ea5e9',
+      secondaryHex: '#f8fafc',
+      apexLiftY: 2.65,
+      surgeZ: 2.55,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.52,
+      coatWingFlare: 0.92,
+      constructMode: 'flying_sword_formation',
+    },
+    ultimate: {
+      id: 'orc_ult',
+      name: '极地虎鲸·断海冰潮掠食斩',
+      subtitle: '跃升海渊巅峰凝聚巨浪虎鲸声呐锁敌 · 旋转俯冲斩出贯穿百米的极地寒潮裂波',
+      durationSec: 2.64,
+      archetype: 'aerial_strafe_dive',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#38bdf8',
+      secondaryHex: '#e2e8f0',
+      apexLiftY: 5.15,
+      surgeZ: 2.45,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.82,
+      beamOrigin: 'weapon_muzzle',
+      beamPitchRad: -0.24,
+      craterDepthM: 0.88,
+      coatWingFlare: 1.0,
+      constructMode: 'whale_abyssal_maelstrom',
+    },
+  },
+
+  m_squid: {
+    characterId: 'm_squid',
+    tactical: {
+      id: 'squ_tac',
+      name: '鱼雷喷流·双鱼叉破渊突袭',
+      subtitle: '背后鱼雷漏斗高压喷流360°滚筒突进 · 双持3.6米深渊倒钩鱼叉交叉贯刺',
+      durationSec: 1.50,
+      archetype: 'ninja_blink_cross',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#f43f5e',
+      secondaryHex: '#22d3ee',
+      apexLiftY: 2.15,
+      surgeZ: 3.15,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.45,
+      coatWingFlare: 0.96,
+      constructMode: 'mach_piercer_lance',
+    },
+    ultimate: {
+      id: 'squ_ult',
+      name: '大王乌贼·赤渊十腕绞杀阵',
+      subtitle: '菱形箭翼全开卷起赤蓝深渊旋涡 · 十条猎杀触腕齐射化作万矛穿海绝杀流束',
+      durationSec: 2.70,
+      archetype: 'blade_wheel_storm',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#e11d48',
+      secondaryHex: '#06b6d4',
+      apexLiftY: 3.85,
+      surgeZ: 1.95,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.90,
+      beamOrigin: 'weapon_muzzle',
+      beamPitchRad: -0.20,
+      craterDepthM: 0.80,
+      coatWingFlare: 1.0,
+      constructMode: 'whale_abyssal_maelstrom',
+    },
+  },
+
+  m_eel: {
+    characterId: 'm_eel',
+    tactical: {
+      id: 'eel_tac',
+      name: '深渊雷蛇·十万伏特电弧鞭',
+      subtitle: '无腿盘蛇尾座高速扭转放电 · 挥动三叉电弧戟释放连环海渊高压电浆波',
+      durationSec: 1.54,
+      archetype: 'coiled_dragon_ascent',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#06b6d4',
+      secondaryHex: '#facc15',
+      apexLiftY: 1.75,
+      surgeZ: 2.25,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.44,
+      coatWingFlare: 0.95,
+      constructMode: 'vortex_whip_dome',
+    },
+    ultimate: {
+      id: 'eel_ult',
+      name: '电鳗雷皇·渊海特斯拉灭世域',
+      subtitle: '全身侧线发电器官与特斯拉光环满载超频 · 张开双咽颚与线圈炮齐轰超高压雷浆海柱',
+      durationSec: 2.74,
+      archetype: 'jaw_plasma_roar',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#22d3ee',
+      secondaryHex: '#fbbf24',
+      apexLiftY: 2.95,
+      surgeZ: 1.25,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0.96,
+      beamOrigin: 'head_roar',
+      beamPitchRad: -0.18,
+      craterDepthM: 0.86,
+      coatWingFlare: 1.0,
+      constructMode: 'whale_abyssal_maelstrom',
+    },
+  },
+
+  i_mantis: {
+    characterId: 'i_mantis',
+    tactical: {
+      id: 'ins_mantis_tac',
+      name: '翡翠斩镰·瞬影十字断',
+      subtitle: '拟叶潜行突进贴地闪掠 · 双臂锯齿翠刃高速交叉斩出双重绿焰剑弧',
+      durationSec: 1.42,
+      archetype: 'ninja_blink_cross',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#10b981',
+      secondaryHex: '#22d3ee',
+      apexLiftY: 1.35,
+      surgeZ: 2.65,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.34,
+      coatWingFlare: 0.92,
+      constructMode: 'afterimage_blitz',
+    },
+    ultimate: {
+      id: 'ins_mantis_ult',
+      name: '螳螂剑圣·翡翠千镰风暴阵',
+      subtitle: '翠绿羽叶披风满载展开 · 腾空360°旋转化作翡翠锯齿剑刃龙卷撕裂战场',
+      durationSec: 2.48,
+      archetype: 'blade_wheel_storm',
+      cameraLock: 'aerial_sky_track',
+      primaryHex: '#34d399',
+      secondaryHex: '#facc15',
+      apexLiftY: 4.1,
+      surgeZ: 2.9,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.72,
+      coatWingFlare: 1.0,
+      constructMode: 'flying_sword_formation',
+    },
+  },
+
+  i_beetle: {
+    characterId: 'i_beetle',
+    tactical: {
+      id: 'ins_beetle_tac',
+      name: '黄金独角·破城顶挑冲锋',
+      subtitle: '双肩绿金鞘翅闭锁推进 · 压低2.4米黄金双角重装冲锋挑飞前沿防线',
+      durationSec: 1.56,
+      archetype: 'shield_ram_drill',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#eab308',
+      secondaryHex: '#16a34a',
+      apexLiftY: 0.45,
+      surgeZ: 2.75,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.62,
+      coatWingFlare: 0.75,
+      constructMode: 'mach_piercer_lance',
+    },
+    ultimate: {
+      id: 'ins_beetle_ult',
+      name: '独角仙皇·玄金鞘盾裂地震',
+      subtitle: '双鞘肩盾轰然张开喷射金焰 · 跃起高举破城角剑重锤大地崩出九道金岩尖刺',
+      durationSec: 2.66,
+      archetype: 'seismic_titan_crush',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#f59e0b',
+      secondaryHex: '#10b981',
+      apexLiftY: 4.95,
+      surgeZ: 1.85,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.94,
+      coatWingFlare: 0.96,
+      constructMode: 'tectonic_spike_eruption',
+    },
+  },
+
+  i_dragonfly: {
+    characterId: 'i_dragonfly',
+    tactical: {
+      id: 'ins_dragonfly_tac',
+      name: '苍翼X阵·超音速针枪掠袭',
+      subtitle: '四片透明纱翼反相高频振翅突破音障 · 高空俯冲以3.8米苍蓝针枪洞穿目标',
+      durationSec: 1.44,
+      archetype: 'aerial_strafe_dive',
+      cameraLock: 'aerial_sky_track',
+      primaryHex: '#38bdf8',
+      secondaryHex: '#10b981',
+      apexLiftY: 3.4,
+      surgeZ: 2.85,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.36,
+      coatWingFlare: 1.0,
+      constructMode: 'mach_piercer_lance',
+    },
+    ultimate: {
+      id: 'ins_dragonfly_ult',
+      name: '苍穹复眼·音爆四翼轨道炮',
+      subtitle: '360°球形复眼全维弹道锁敌 · 四翼高空悬停展开苍蓝音爆环齐射等离子轨道炮',
+      durationSec: 2.58,
+      archetype: 'aerial_strafe_dive',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#22d3ee',
+      secondaryHex: '#60a5fa',
+      apexLiftY: 5.1,
+      surgeZ: 1.25,
+      spinTurns: 1,
+      slashWaveCount: 1,
+      projectileCount: 0,
+      beamIntensity: 0.92,
+      beamOrigin: 'weapon_muzzle',
+      beamPitchRad: -0.24,
+      craterDepthM: 0.78,
+      coatWingFlare: 1.0,
+      constructMode: 'orbital_siege_cataclysm',
+    },
+  },
+
+  i_hornet: {
+    characterId: 'i_hornet',
+    tactical: {
+      id: 'ins_hornet_tac',
+      name: '雷霆蜂刺·高频毒针连射',
+      subtitle: '高频振翅空中折返悬停 · 蜂刺枪臂连发高压琥珀电浆毒针穿刺突袭',
+      durationSec: 1.46,
+      archetype: 'aerial_strafe_dive',
+      cameraLock: 'aerial_sky_track',
+      primaryHex: '#f59e0b',
+      secondaryHex: '#facc15',
+      apexLiftY: 3.1,
+      surgeZ: 2.35,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.38,
+      coatWingFlare: 0.95,
+      constructMode: 'mach_piercer_lance',
+    },
+    ultimate: {
+      id: 'ins_hornet_ult',
+      name: '虎头蜂王·黄金雷暴蜂群刺',
+      subtitle: '黑黄警示腹腔超频充能 · 高空极速俯冲释放雷霆毒刺光柱与蜂群追踪电浆阵',
+      durationSec: 2.62,
+      archetype: 'aerial_strafe_dive',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#fbbf24',
+      secondaryHex: '#f97316',
+      apexLiftY: 4.85,
+      surgeZ: 2.15,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0.90,
+      beamOrigin: 'weapon_muzzle',
+      beamPitchRad: -0.22,
+      craterDepthM: 0.80,
+      coatWingFlare: 1.0,
+      constructMode: 'orbital_siege_cataclysm',
+    },
+  },
+
+  i_butterfly: {
+    characterId: 'i_butterfly',
+    tactical: {
+      id: 'ins_butterfly_tac',
+      name: '蓝闪鳞粉·幻彩蝶翼风刃',
+      subtitle: '6.6米四瓣蓝紫巨翼优雅深扇 · 掀动漫天虹彩星尘气旋与双重月牙蝶刃',
+      durationSec: 1.56,
+      archetype: 'immortal_flying_sword',
+      cameraLock: 'aerial_sky_track',
+      primaryHex: '#60a5fa',
+      secondaryHex: '#c084fc',
+      apexLiftY: 3.55,
+      surgeZ: 1.85,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.28,
+      coatWingFlare: 1.0,
+      constructMode: 'vortex_whip_dome',
+    },
+    ultimate: {
+      id: 'ins_butterfly_ult',
+      name: '幻彩蝶皇·星穹琉璃曼陀罗',
+      subtitle: '巨翼化作漫天蓝紫金曼陀罗星阵悬浮云海之上 · 降下贯穿天际的虹彩圣光剑雨',
+      durationSec: 2.72,
+      archetype: 'immortal_flying_sword',
+      cameraLock: 'aerial_sky_track',
+      primaryHex: '#818cf8',
+      secondaryHex: '#38bdf8',
+      apexLiftY: 5.45,
+      surgeZ: 1.45,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.88,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.18,
+      craterDepthM: 0.68,
+      coatWingFlare: 1.0,
+      constructMode: 'flying_sword_formation',
+    },
+  },
+
+  // ===================== 9. 📜 山海经神兽 (5 · 擎天柱统帅骨架严格对齐) =====================
+  sh_zhuque: {
+    characterId: 'sh_zhuque',
+    tactical: {
+      id: 'sh_zhuque_tac',
+      name: '振翎入拍',
+      subtitle: '翼轮亮拍时主动下翼，真实起势后才有回拍窗口。',
+      durationSec: .60,
+      archetype: 'aerial_strafe_dive',
+      cameraLock: 'aerial_sky_track',
+      primaryHex: '#f97316',
+      secondaryHex: '#ef4444',
+      apexLiftY: 0, surgeZ: 0, spinTurns: 0, slashWaveCount: 0, projectileCount: 0, beamIntensity: 0, craterDepthM: 0, coatWingFlare: 0,
+    },
+    ultimate: {
+      id: 'sh_zhuque_ult',
+      name: '回翎过界',
+      subtitle: '当前实体翼缘或腕架接触才结算；旋向与实位都可能使它落空。',
+      durationSec: .87,
+      archetype: 'aerial_strafe_dive',
+      cameraLock: 'aerial_sky_track',
+      primaryHex: '#fb923c',
+      secondaryHex: '#facc15',
+      apexLiftY: 0, surgeZ: 0, spinTurns: 0, slashWaveCount: 0, projectileCount: 0, beamIntensity: 0, craterDepthM: 0, coatWingFlare: 0,
+    },
+  },
+
+  sh_xuanwu: {
+    characterId: 'sh_xuanwu',
+    tactical: {
+      id: 'sh_xuanwu_tac',
+      name: '镇岳玄盾·蛇矛破阵',
+      subtitle: '双片八卦青铜玄武背盾前旋护体 · 蛇矛长刃重压突刺掀翻前方地壳岩层',
+      durationSec: 1.64,
+      archetype: 'shield_ram_drill',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#10b981',
+      secondaryHex: '#22d3ee',
+      apexLiftY: 0.55,
+      surgeZ: 2.45,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.68,
+      coatWingFlare: 0.78,
+      constructMode: 'tectonic_spike_eruption',
+    },
+    ultimate: {
+      id: 'sh_xuanwu_ult',
+      name: '北冥玄武·玄冥镇岳大阵',
+      subtitle: '百吨统帅身躯高跃坠地 · 八卦龟盾与盘蛇矛戟共鸣引爆玄冥震地冲击与九重岩柱',
+      durationSec: 2.74,
+      archetype: 'seismic_titan_crush',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#14b8a6',
+      secondaryHex: '#38bdf8',
+      apexLiftY: 4.25,
+      surgeZ: 1.45,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0.82,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.22,
+      craterDepthM: 0.94,
+      coatWingFlare: 0.95,
+      constructMode: 'tectonic_spike_eruption',
+    },
+  },
+
+  sh_qinglong: {
+    characterId: 'sh_qinglong',
+    tactical: {
+      id: 'sh_qinglong_tac',
+      name: '苍穹御电·青龙偃月斩',
+      subtitle: '背后祥云龙翼雷电奔涌 · 4米青龙偃月重刃螺旋突进斩出青碧雷霆月牙波',
+      durationSec: 1.54,
+      archetype: 'coiled_dragon_ascent',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#14b8a6',
+      secondaryHex: '#38bdf8',
+      apexLiftY: 2.65,
+      surgeZ: 2.55,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.42,
+      coatWingFlare: 0.95,
+      constructMode: 'vortex_whip_dome',
+    },
+    ultimate: {
+      id: 'sh_qinglong_ult',
+      name: '东海青龙·九霄雷龙降世',
+      subtitle: '统帅金角龙盔共鸣苍穹星核 · 御空盘旋引动青蓝雷霆龙卷与九天贯地离子束',
+      durationSec: 2.70,
+      archetype: 'coiled_dragon_ascent',
+      cameraLock: 'aerial_sky_track',
+      primaryHex: '#2dd4bf',
+      secondaryHex: '#0ea5e9',
+      apexLiftY: 5.05,
+      surgeZ: 1.95,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.92,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.20,
+      craterDepthM: 0.82,
+      coatWingFlare: 1.0,
+      constructMode: 'flying_sword_formation',
+    },
+  },
+
+  sh_baihu: {
+    characterId: 'sh_baihu',
+    tactical: {
+      id: 'sh_baihu_tac',
+      name: '庚金裂空·白虎瞬影斩',
+      subtitle: '白钛黑纹风翼爆发瞬步残影 · 4米庚金虎啸重剑三连十字居合撕裂装甲',
+      durationSec: 1.48,
+      archetype: 'ninja_blink_cross',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#38bdf8',
+      secondaryHex: '#e2e8f0',
+      apexLiftY: 1.85,
+      surgeZ: 3.10,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.40,
+      coatWingFlare: 0.88,
+      constructMode: 'afterimage_blitz',
+    },
+    ultimate: {
+      id: 'sh_baihu_ult',
+      name: '西极白虎·庚金杀伐风暴',
+      subtitle: '白虎统帅释放极速庚金剑气风暴 · 凌空连闪斩出巨大银蓝虎爪光刃轰裂大地',
+      durationSec: 2.64,
+      archetype: 'cleave_whirlwind',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#7dd3fc',
+      secondaryHex: '#f8fafc',
+      apexLiftY: 3.65,
+      surgeZ: 2.65,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.84,
+      beamOrigin: 'weapon_muzzle',
+      beamPitchRad: -0.16,
+      craterDepthM: 0.84,
+      coatWingFlare: 1.0,
+      constructMode: 'apex_spectral_claw',
+    },
+  },
+
+  sh_yamata: {
+    characterId: 'sh_yamata',
+    tactical: {
+      id: 'sh_yamata_tac',
+      name: '八岐蛇环·天丛云裂斩',
+      subtitle: '背后六岐蛇首与双肩蛇头齐声嘶鸣 · 右手4米天丛云神剑倾泻暗红雷狱三连斩',
+      durationSec: 1.58,
+      archetype: 'cleave_whirlwind',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#ef4444',
+      secondaryHex: '#a855f7',
+      apexLiftY: 1.95,
+      surgeZ: 2.55,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.48,
+      coatWingFlare: 0.96,
+      constructMode: 'vortex_whip_dome',
+    },
+    ultimate: {
+      id: 'sh_yamata_ult',
+      name: '八岐大蛇·八首猩红灭世炮',
+      subtitle: '八颗大蛇首同步锁定充能 · 天丛云神剑与猩红星核齐放毁灭等离子柱震裂全屏',
+      durationSec: 2.76,
+      archetype: 'jaw_plasma_roar',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#dc2626',
+      secondaryHex: '#9333ea',
+      apexLiftY: 3.25,
+      surgeZ: 1.75,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.94,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.18,
+      craterDepthM: 0.92,
+      coatWingFlare: 1.0,
+      constructMode: 'orbital_siege_cataclysm',
+    },
+  },
+
+  v_anubis: {
+    characterId: 'v_anubis',
+    tactical: {
+      id: 'v_anubis_tac',
+      name: '冥界天平·安卡旋戟斩',
+      subtitle: '背后黄金生命之符浮光跃动 · 挥舞安卡长戟劈出青金沙暴三连裂斩',
+      durationSec: 1.54,
+      archetype: 'cleave_whirlwind',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#eab308',
+      secondaryHex: '#22d3ee',
+      apexLiftY: 1.85,
+      surgeZ: 2.55,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.44,
+      coatWingFlare: 0.92,
+      constructMode: 'taichi_bagua_domain',
+    },
+    ultimate: {
+      id: 'v_anubis_ult',
+      name: '太阳神裁决·冥界金字塔光柱',
+      subtitle: '黄金安卡巨环超频展开 · 召唤太阳神审判定向青金离子巨束贯穿战场',
+      durationSec: 2.68,
+      archetype: 'orbital_kneel_snipe',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#facc15',
+      secondaryHex: '#06b6d4',
+      apexLiftY: 2.85,
+      surgeZ: 1.55,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0.94,
+      beamOrigin: 'weapon_muzzle',
+      beamPitchRad: -0.14,
+      craterDepthM: 0.88,
+      coatWingFlare: 1.0,
+      constructMode: 'orbital_siege_cataclysm',
+    },
+  },
+
+  v_valkyrie: {
+    characterId: 'v_valkyrie',
+    tactical: {
+      id: 'v_valkyrie_tac',
+      name: '浑天星轨·六翼螺旋突刺',
+      subtitle: '背后三层黄金星轨环高速反旋 · 炽天使六翼俯冲释放星环螺旋圣枪突刺',
+      durationSec: 1.50,
+      archetype: 'aerial_strafe_dive',
+      cameraLock: 'aerial_sky_track',
+      primaryHex: '#38bdf8',
+      secondaryHex: '#f59e0b',
+      apexLiftY: 4.15,
+      surgeZ: 3.15,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.42,
+      coatWingFlare: 1.0,
+      constructMode: 'mach_piercer_lance',
+    },
+    ultimate: {
+      id: 'v_valkyrie_ult',
+      name: '炽天圣光·星环审判长枪',
+      subtitle: '六翼全开悬浮苍穹 · 三重浑天仪光环聚能轰出贯穿天际的圣光粒子束',
+      durationSec: 2.72,
+      archetype: 'orbital_kneel_snipe',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#7dd3fc',
+      secondaryHex: '#fde047',
+      apexLiftY: 4.65,
+      surgeZ: 1.95,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.96,
+      beamOrigin: 'weapon_muzzle',
+      beamPitchRad: -0.22,
+      craterDepthM: 0.86,
+      coatWingFlare: 1.0,
+      constructMode: 'orbital_siege_cataclysm',
+    },
+  },
+
+  v_locomotive: {
+    characterId: 'v_locomotive',
+    tactical: {
+      id: 'v_locomotive_tac',
+      name: '高压蒸汽·赤铜打桩重砸',
+      subtitle: '双高烟囱狂喷白炽蒸汽 · 背后黄铜飞轮超转驱动赤铜打桩巨锤连环砸地',
+      durationSec: 1.66,
+      archetype: 'seismic_titan_crush',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#f97316',
+      secondaryHex: '#eab308',
+      apexLiftY: 1.95,
+      surgeZ: 2.25,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.78,
+      coatWingFlare: 0.95,
+      constructMode: 'tectonic_spike_eruption',
+    },
+    ultimate: {
+      id: 'v_locomotive_ult',
+      name: '满压锅炉·铁道熔炉超载炮',
+      subtitle: '胸膛炽红火箱锅炉全开泄压 · 左腕蒸汽巨炮与胸核同步轰出赤铜高压热流',
+      durationSec: 2.78,
+      archetype: 'seismic_titan_crush',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#ea580c',
+      secondaryHex: '#facc15',
+      apexLiftY: 2.45,
+      surgeZ: 1.85,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0.92,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.14,
+      craterDepthM: 0.96,
+      coatWingFlare: 1.0,
+      constructMode: 'tectonic_spike_eruption',
+    },
+  },
+
+  v_samurai: {
+    characterId: 'v_samurai',
+    tactical: {
+      id: 'v_samurai_tac',
+      name: '赤备一闪·村正三段居合',
+      subtitle: '双靠背战旗猎猎生风 · 鬼武将军沉腰抽刀斩出三道炽红弧光居合剑波',
+      durationSec: 1.48,
+      archetype: 'cleave_whirlwind',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#ef4444',
+      secondaryHex: '#f59e0b',
+      apexLiftY: 1.65,
+      surgeZ: 3.10,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.46,
+      coatWingFlare: 0.96,
+      constructMode: 'flying_sword_formation',
+    },
+    ultimate: {
+      id: 'v_samurai_ult',
+      name: '天魔鬼武·绯红月牙百斩阵',
+      subtitle: '黄金大月牙兜迸发鬼神红电 · 村正太刀疾风连斩撕裂苍穹形成绯红剑幕',
+      durationSec: 2.66,
+      archetype: 'cleave_whirlwind',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#dc2626',
+      secondaryHex: '#fbbf24',
+      apexLiftY: 3.45,
+      surgeZ: 2.85,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.86,
+      beamOrigin: 'weapon_muzzle',
+      beamPitchRad: -0.12,
+      craterDepthM: 0.84,
+      coatWingFlare: 1.0,
+      constructMode: 'flying_sword_formation',
+    },
+  },
+
+  v_cerberus: {
+    characterId: 'v_cerberus',
+    tactical: {
+      id: 'v_cerberus_tac',
+      name: '炼狱锁链·双叉熔岩裂斩',
+      subtitle: '左右双犬首肩铠狂啸喷火 · 挥舞锯齿双叉大剑拖曳炼狱锁链三连狂斩',
+      durationSec: 1.56,
+      archetype: 'cleave_whirlwind',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#f97316',
+      secondaryHex: '#dc2626',
+      apexLiftY: 2.05,
+      surgeZ: 2.75,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.56,
+      coatWingFlare: 0.98,
+      constructMode: 'apex_spectral_claw',
+    },
+    ultimate: {
+      id: 'v_cerberus_ult',
+      name: '地狱三首·熔核狱炎吐息炮',
+      subtitle: '三颗地狱犬首同步聚能咆哮 · 胸膛炼狱熔核与双叉巨剑倾泻毁灭炎流',
+      durationSec: 2.76,
+      archetype: 'jaw_plasma_roar',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#ea580c',
+      secondaryHex: '#ef4444',
+      apexLiftY: 2.95,
+      surgeZ: 1.85,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.95,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.16,
+      craterDepthM: 0.94,
+      coatWingFlare: 1.0,
+      constructMode: 'orbital_siege_cataclysm',
+    },
+  },
+
+  // ===================== 11. 🛸 异星奇点·反常怪兽六体 (6 · 非人形超维/外星科技/反直觉生物) =====================
+  x_bullton: {
+    characterId: 'x_bullton',
+    tactical: {
+      id: 'x_bullton_tac',
+      name: '四维折跃·布鲁顿空间错乱波',
+      subtitle: '18根红蓝伸缩异次元喇叭齐鸣脉冲 · 三重歪斜重力扭曲环逆向撕裂欧氏空间',
+      durationSec: 1.62,
+      archetype: 'taichi_qi_burst',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#f43f5e',
+      secondaryHex: '#3b82f6',
+      apexLiftY: 2.15,
+      surgeZ: 0.65,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.42,
+      coatWingFlare: 0.96,
+      constructMode: 'taichi_bagua_domain',
+    },
+    ultimate: {
+      id: 'x_bullton_ult',
+      name: '超立方奇点·四维因果崩塌域',
+      subtitle: '内外超立方矩阵错相套叠扩张 · 十八重红蓝空间喇叭引爆全域次元塌缩束',
+      durationSec: 2.74,
+      archetype: 'coiled_dragon_ascent',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#e11d48',
+      secondaryHex: '#2563eb',
+      apexLiftY: 3.85,
+      surgeZ: 0.45,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.94,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.14,
+      craterDepthM: 0.88,
+      coatWingFlare: 1.0,
+      constructMode: 'orbital_siege_cataclysm',
+    },
+  },
+
+  x_prismax: {
+    characterId: 'x_prismax',
+    tactical: {
+      id: 'x_prismax_tac',
+      name: '八瓣折纸·高能几何棱镜切',
+      subtitle: '正八面体镜蓝圣晶瞬间折纸绽放 · 八枚悬浮棱镜盾刃环绕加速核高速切割空间',
+      durationSec: 1.54,
+      archetype: 'immortal_flying_sword',
+      cameraLock: 'aerial_sky_track',
+      primaryHex: '#38bdf8',
+      secondaryHex: '#e0f2fe',
+      apexLiftY: 2.75,
+      surgeZ: 0.85,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.32,
+      coatWingFlare: 1.0,
+      constructMode: 'flying_sword_formation',
+    },
+    ultimate: {
+      id: 'x_prismax_ult',
+      name: '雷米尔圣晶·超荷加粒子贯穿炮',
+      subtitle: '六边形聚焦加速隧道完全展开 · 三螺旋高能核心蓄能轰出绝对直线加粒子巨束',
+      durationSec: 2.70,
+      archetype: 'orbital_kneel_snipe',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#0ea5e9',
+      secondaryHex: '#f8fafc',
+      apexLiftY: 3.45,
+      surgeZ: -0.35,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0.98,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.12,
+      craterDepthM: 0.92,
+      coatWingFlare: 1.0,
+      constructMode: 'orbital_siege_cataclysm',
+    },
+  },
+
+  x_if_chimera: {
+    characterId: 'x_if_chimera',
+    tactical: {
+      id: 'x_if_chimera_tac',
+      name: '十四弦共鸣·大教堂管风琴震波',
+      subtitle: '24根阶梯音管交替律动共鸣 · 十四根天界竖琴金弦与六枚琥珀音钟释放纯白声波环',
+      durationSec: 1.66,
+      archetype: 'taichi_qi_burst',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#f8fafc',
+      secondaryHex: '#f59e0b',
+      apexLiftY: 2.35,
+      surgeZ: 0.55,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.36,
+      coatWingFlare: 0.95,
+      constructMode: 'taichi_bagua_domain',
+    },
+    ultimate: {
+      id: 'x_if_chimera_ult',
+      name: '艾芙第四形态·无限因果回响交响',
+      subtitle: '法贝热白瓷金卵化作穹顶圣乐巨器 · 全频率声光谐振反射一切攻击并净化大地',
+      durationSec: 2.78,
+      archetype: 'immortal_flying_sword',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#fde68a',
+      secondaryHex: '#e2e8f0',
+      apexLiftY: 4.15,
+      surgeZ: 0.35,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.90,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.16,
+      craterDepthM: 0.78,
+      coatWingFlare: 1.0,
+      constructMode: 'vortex_whip_dome',
+    },
+  },
+
+  x_mycelium: {
+    characterId: 'x_mycelium',
+    tactical: {
+      id: 'x_mycelium_tac',
+      name: '逆重天根·深空荧光孢子潮',
+      subtitle: '向天生长的星光根系脉动充能 · 八盏倒垂灯笼果与螺旋藤须齐振撒下荧光生物潮汐',
+      durationSec: 1.64,
+      archetype: 'asura_six_arm_lash',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#10b981',
+      secondaryHex: '#c084fc',
+      apexLiftY: 2.65,
+      surgeZ: 0.95,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.30,
+      coatWingFlare: 1.0,
+      constructMode: 'vortex_whip_dome',
+    },
+    ultimate: {
+      id: 'x_mycelium_ult',
+      name: '反重力水母树·星穹倒悬生态域',
+      subtitle: '双层发光菌伞全功率展开逆转重力场 · 八条倒垂光幕与天根星脉齐放深空荧光脉冲',
+      durationSec: 2.74,
+      archetype: 'aerial_strafe_dive',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#34d399',
+      secondaryHex: '#a855f7',
+      apexLiftY: 4.65,
+      surgeZ: 0.65,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.88,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.22,
+      craterDepthM: 0.74,
+      coatWingFlare: 1.0,
+      constructMode: 'whale_abyssal_maelstrom',
+    },
+  },
+
+  x_mobius: {
+    characterId: 'x_mobius',
+    tactical: {
+      id: 'x_mobius_tac',
+      name: '克莱因拓扑·三轴戴森引力剪',
+      subtitle: '单面扭曲莫比乌斯外环与双正交铜环高速进动 · 十二枚浮空引力塔释放剪切力场',
+      durationSec: 1.56,
+      archetype: 'blade_wheel_storm',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#22d3ee',
+      secondaryHex: '#f59e0b',
+      apexLiftY: 2.45,
+      surgeZ: 1.35,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.44,
+      coatWingFlare: 0.96,
+      constructMode: 'taichi_bagua_domain',
+    },
+    ultimate: {
+      id: 'x_mobius_ult',
+      name: '戴森奇点笼·微型恒星超新星泄流',
+      subtitle: '三轴陀螺星笼锁定微缩恒星内核 · 沿莫比乌斯无尽曲面聚焦轰出恒星级青金耀斑束',
+      durationSec: 2.76,
+      archetype: 'coiled_dragon_ascent',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#06b6d4',
+      secondaryHex: '#fbbf24',
+      apexLiftY: 4.35,
+      surgeZ: 0.85,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.96,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.16,
+      craterDepthM: 0.90,
+      coatWingFlare: 1.0,
+      constructMode: 'orbital_siege_cataclysm',
+    },
+  },
+
+  x_gatanozoa: {
+    characterId: 'x_gatanozoa',
+    tactical: {
+      id: 'x_gatanozoa_tac',
+      name: '邪神倒首·八腕黑雾镰钳绞',
+      subtitle: '巨型对数螺旋古螺穹高耸展开 · 7.8米八腕倒刺触手与双巨蟹镰臂齐扫撕裂海域',
+      durationSec: 1.66,
+      archetype: 'pincer_stinger_overstrike',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#a855f7',
+      secondaryHex: '#f59e0b',
+      apexLiftY: 0.85,
+      surgeZ: 1.65,
+      spinTurns: 0,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.68,
+      coatWingFlare: 0.95,
+      constructMode: 'vortex_whip_dome',
+    },
+    ultimate: {
+      id: 'x_gatanozoa_ult',
+      name: '加坦杰厄·倒悬邪眸贯通黑光',
+      subtitle: '螺穹拱下诡异倒悬古神头颅睁开紫金邪眸 · 喷射笼罩大地的毁灭贯通黑雾射线',
+      durationSec: 2.80,
+      archetype: 'jaw_plasma_roar',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#9333ea',
+      secondaryHex: '#d97706',
+      apexLiftY: 1.65,
+      surgeZ: 1.15,
+      spinTurns: 0,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.96,
+      beamOrigin: 'head_roar',
+      beamPitchRad: -0.14,
+      craterDepthM: 0.94,
+      coatWingFlare: 1.0,
+      constructMode: 'whale_abyssal_maelstrom',
+    },
+  },
+
+  // ===================== 12. 🐙 克苏鲁古神·不可名状五体 (5 · 旧日支配者与外神 · 严格非人形) =====================
+  c_cthulhu: {
+    characterId: 'c_cthulhu',
+    tactical: {
+      id: 'c_cthulhu_tac',
+      name: '拉莱耶噩梦·十二须深渊绞杀',
+      subtitle: '8.2米破败蝠龙巨翼鼓起沉渊风暴 · 十二根章鱼颌须与盘蛇尾座同步鞭挞碾碎理智',
+      durationSec: 1.64,
+      archetype: 'pincer_stinger_overstrike',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#10b981',
+      secondaryHex: '#f43f5e',
+      apexLiftY: 1.35,
+      surgeZ: 1.75,
+      spinTurns: 0,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.72,
+      coatWingFlare: 1.0,
+      constructMode: 'whale_abyssal_maelstrom',
+    },
+    ultimate: {
+      id: 'c_cthulhu_ult',
+      name: '群星归位·拉莱耶非欧狂潮',
+      subtitle: '六枚猩红邪瞳齐睁唤醒沉没古城 · 蝠龙巨翼张开召唤席卷全境的深渊不可名状灾波',
+      durationSec: 2.82,
+      archetype: 'jaw_plasma_roar',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#059669',
+      secondaryHex: '#ef4444',
+      apexLiftY: 2.1,
+      surgeZ: 1.2,
+      spinTurns: 0,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.94,
+      beamOrigin: 'head_roar',
+      beamPitchRad: -0.1,
+      craterDepthM: 0.95,
+      coatWingFlare: 1.0,
+      constructMode: 'vortex_whip_dome',
+    },
+  },
+
+  c_yog_sothoth: {
+    characterId: 'c_yog_sothoth',
+    tactical: {
+      id: 'c_yog_sothoth_tac',
+      name: '银之钥启·三轴星盘时空裂隙',
+      subtitle: '十三连体虹彩全知球体同步脉动 · 三环黄铜星盘差速反旋切开高维时空断层',
+      durationSec: 1.58,
+      archetype: 'taichi_qi_burst',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#a855f7',
+      secondaryHex: '#fbbf24',
+      apexLiftY: 1.85,
+      surgeZ: 1.25,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.42,
+      coatWingFlare: 0.92,
+      constructMode: 'taichi_bagua_domain',
+    },
+    ultimate: {
+      id: 'c_yog_sothoth_ult',
+      name: '万物归一·门之钥全知湮灭',
+      subtitle: '十三全知星瞳同时聚焦银之钥星门 · 倾泻贯穿过去现在与未来的不可观测维度洪流',
+      durationSec: 2.74,
+      archetype: 'orbital_kneel_snipe',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#9333ea',
+      secondaryHex: '#22d3ee',
+      apexLiftY: 2.25,
+      surgeZ: 0.85,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0.96,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.06,
+      craterDepthM: 0.88,
+      coatWingFlare: 1.0,
+      constructMode: 'orbital_siege_cataclysm',
+    },
+  },
+
+  c_hastur: {
+    characterId: 'c_hastur',
+    tactical: {
+      id: 'c_hastur_tac',
+      name: '苍白碎帛·卡尔克萨黄袍绞帷',
+      subtitle: '十四条残破鎏金黄袍飘带与六条苍金暗须凌空翻卷 · 将猎物拖入失落双星之城幻境',
+      durationSec: 1.62,
+      archetype: 'asura_six_arm_lash',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#eab308',
+      secondaryHex: '#1e1b4b',
+      apexLiftY: 1.75,
+      surgeZ: 1.55,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.48,
+      coatWingFlare: 1.0,
+      constructMode: 'vortex_whip_dome',
+    },
+    ultimate: {
+      id: 'c_hastur_ult',
+      name: '黄印显现·不可名状苍星降临',
+      subtitle: '背后6.6米黄印三臂圣环疾速旋转 · 无面黑渊兜帽释放令万象崩解的黄衣之王诅咒光束',
+      durationSec: 2.78,
+      archetype: 'coiled_dragon_ascent',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#facc15',
+      secondaryHex: '#f59e0b',
+      apexLiftY: 2.35,
+      surgeZ: 1.05,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.94,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.08,
+      craterDepthM: 0.82,
+      coatWingFlare: 1.0,
+      constructMode: 'flying_sword_formation',
+    },
+  },
+
+  c_azathoth: {
+    characterId: 'c_azathoth',
+    tactical: {
+      id: 'c_azathoth_tac',
+      name: '外神骨笛·盲目混沌十六须狂潮',
+      subtitle: '六名外神乐手环绕混沌原核吹响扭曲笛音 · 十六条黑曜猩红等离子触须暴烈甩扫',
+      durationSec: 1.68,
+      archetype: 'blade_wheel_storm',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#ef4444',
+      secondaryHex: '#a855f7',
+      apexLiftY: 1.9,
+      surgeZ: 1.45,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.78,
+      coatWingFlare: 1.0,
+      constructMode: 'devastator_vortex_grinder',
+    },
+    ultimate: {
+      id: 'c_azathoth_ult',
+      name: '原初核爆·盲目痴愚宇宙苏醒',
+      subtitle: '四张白骨獠牙巨口齐声咆哮 · 沸腾核能混沌球核爆发改写一切物理常数的猩红奇点洪流',
+      durationSec: 2.86,
+      archetype: 'jaw_plasma_roar',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#dc2626',
+      secondaryHex: '#fb923c',
+      apexLiftY: 2.2,
+      surgeZ: 0.95,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.98,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.05,
+      craterDepthM: 0.98,
+      coatWingFlare: 1.0,
+      constructMode: 'orbital_siege_cataclysm',
+    },
+  },
+
+  c_nyarlathotep: {
+    characterId: 'c_nyarlathotep',
+    tactical: {
+      id: 'c_nyarlathotep_tac',
+      name: '血舌鞭笞·三足伏行黑法老镰斩',
+      subtitle: '三根120°异形长肢诡异冲刺 · 4.2米锯齿猩红血舌与四柄黑曜镰须凌空狂抽撕裂防线',
+      durationSec: 1.56,
+      archetype: 'naga_hypnotic_fangs',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#dc2626',
+      secondaryHex: '#eab308',
+      apexLiftY: 1.15,
+      surgeZ: 2.15,
+      spinTurns: 0,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.66,
+      coatWingFlare: 0.95,
+      constructMode: 'apex_spectral_claw',
+    },
+    ultimate: {
+      id: 'c_nyarlathotep_ult',
+      name: '伏行混沌·千面无首裂胸猩红吼',
+      subtitle: '无首裂开胸腔中的猩红鎏金邪瞳全面过载 · 4.2米血舌化作毁天灭地的猩金混沌贯穿射线',
+      durationSec: 2.76,
+      archetype: 'jaw_plasma_roar',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#b91c1c',
+      secondaryHex: '#f59e0b',
+      apexLiftY: 1.65,
+      surgeZ: 1.45,
+      spinTurns: 0,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.96,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.08,
+      craterDepthM: 0.92,
+      coatWingFlare: 1.0,
+      constructMode: 'tectonic_spike_eruption',
+    },
+  },
+
+  // ===================== 13. 🌀 零号档案·反常识异物五体 (5 · 无现存资料索引 · 违背空间/重力/时间/拓扑常识) =====================
+  p_insideout: {
+    characterId: 'p_insideout',
+    tactical: {
+      id: 'p_insideout_tac',
+      name: '负体积剪切·十八断层空腔碾压',
+      subtitle: '十八层黑曜象牙岩片反相高速错位滑动 · 以空气中缺失的空腔轮廓反向绞碎目标',
+      durationSec: 1.58,
+      archetype: 'taichi_qi_burst',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#22d3ee',
+      secondaryHex: '#f59e0b',
+      apexLiftY: 1.45,
+      surgeZ: 1.35,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.56,
+      coatWingFlare: 0.94,
+      constructMode: 'taichi_bagua_domain',
+    },
+    ultimate: {
+      id: 'p_insideout_ult',
+      name: '内外翻转·零号空腔虚无坍缩',
+      subtitle: '悬于空气中的九环幽灵负骨架同步聚焦 · 将实体空间直接翻转为不可触摸的负体积断层',
+      durationSec: 2.74,
+      archetype: 'orbital_kneel_snipe',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#06b6d4',
+      secondaryHex: '#fb923c',
+      apexLiftY: 2.15,
+      surgeZ: 0.95,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0.95,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.06,
+      craterDepthM: 0.88,
+      coatWingFlare: 1.0,
+      constructMode: 'orbital_siege_cataclysm',
+    },
+  },
+
+  p_escher_stair: {
+    characterId: 'p_escher_stair',
+    tactical: {
+      id: 'p_escher_stair_tac',
+      name: '四向倒悬·彭罗斯矛盾重力摆荡',
+      subtitle: '二十四枚朝上下左右同步摆动的重力钟摆骤然加速 · 强行把四周重力方向折成直角闭环',
+      durationSec: 1.62,
+      archetype: 'blade_wheel_storm',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#fbbf24',
+      secondaryHex: '#38bdf8',
+      apexLiftY: 1.65,
+      surgeZ: 1.25,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.62,
+      coatWingFlare: 0.95,
+      constructMode: 'devastator_vortex_grinder',
+    },
+    ultimate: {
+      id: 'p_escher_stair_ult',
+      name: '无尽阶梯·非欧重力闭环审判',
+      subtitle: '四段正交彭罗斯阶梯与莫比乌斯穿心扶手全速进动 · 倾泻颠覆上下左右的维度落差洪流',
+      durationSec: 2.80,
+      archetype: 'coiled_dragon_ascent',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#f59e0b',
+      secondaryHex: '#0ea5e9',
+      apexLiftY: 2.25,
+      surgeZ: 1.05,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.94,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.08,
+      craterDepthM: 0.86,
+      coatWingFlare: 1.0,
+      constructMode: 'tectonic_spike_eruption',
+    },
+  },
+
+  p_chronos_echo: {
+    characterId: 'p_chronos_echo',
+    tactical: {
+      id: 'p_chronos_echo_tac',
+      name: '因果提前·五重时滞序贯合击',
+      subtitle: '两秒前的翡翠过去体与两秒后的猩红未来体同时出手 · 尚未挥刃已先斩中目标',
+      durationSec: 1.54,
+      archetype: 'ninja_blink_cross',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#34d399',
+      secondaryHex: '#f43f5e',
+      apexLiftY: 1.55,
+      surgeZ: 1.95,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.48,
+      coatWingFlare: 1.0,
+      constructMode: 'afterimage_blitz',
+    },
+    ultimate: {
+      id: 'p_chronos_echo_ult',
+      name: '时间折叠·零秒因果弦贯穿',
+      subtitle: '六股黄金因果弦把五重时空残影骤然拉回同一瞬间 · 释放五倍时间叠加的猩翠贯穿射线',
+      durationSec: 2.76,
+      archetype: 'orbital_kneel_snipe',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#10b981',
+      secondaryHex: '#ef4444',
+      apexLiftY: 2.2,
+      surgeZ: 1.15,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.96,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.05,
+      craterDepthM: 0.90,
+      coatWingFlare: 1.0,
+      constructMode: 'flying_sword_formation',
+    },
+  },
+
+  p_liquid_chime: {
+    characterId: 'p_liquid_chime',
+    tactical: {
+      id: 'p_liquid_chime_tac',
+      name: '克拉尼谐振·十八新月逆坠音浪',
+      subtitle: '四层中空双曲马鞍波壳高频共振 · 十八枚悬空新月音铃与逆坠水银液滴荡出反重力声刃',
+      durationSec: 1.60,
+      archetype: 'asura_six_arm_lash',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#38bdf8',
+      secondaryHex: '#2dd4bf',
+      apexLiftY: 1.85,
+      surgeZ: 1.45,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.44,
+      coatWingFlare: 1.0,
+      constructMode: 'vortex_whip_dome',
+    },
+    ultimate: {
+      id: 'p_liquid_chime_ult',
+      name: '天空倒雨·反重力液铃天穹交响',
+      subtitle: '十二柱向苍穹逆坠的液态水银柱汇聚声学奇点 · 爆发令重力完全失灵的珍珠母驻波洪流',
+      durationSec: 2.78,
+      archetype: 'jaw_plasma_roar',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#0ea5e9',
+      secondaryHex: '#a5f3fc',
+      apexLiftY: 2.35,
+      surgeZ: 0.95,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0.95,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.06,
+      craterDepthM: 0.84,
+      coatWingFlare: 1.0,
+      constructMode: 'whale_abyssal_maelstrom',
+    },
+  },
+
+  p_paper_tesseract: {
+    characterId: 'p_paper_tesseract',
+    tactical: {
+      id: 'p_paper_tesseract_tac',
+      name: '交叉帽折刃·三轴自穿剪纸风暴',
+      subtitle: '十二翼绯红象牙手风琴折纸互相穿透折叠 · 八枚离体超维顶针高速环切封锁空间',
+      durationSec: 1.56,
+      archetype: 'cleave_whirlwind',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#f43f5e',
+      secondaryHex: '#f8fafc',
+      apexLiftY: 1.65,
+      surgeZ: 1.75,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.52,
+      coatWingFlare: 1.0,
+      constructMode: 'apex_spectral_claw',
+    },
+    ultimate: {
+      id: 'p_paper_tesseract_ult',
+      name: '零厚降维·克莱因剪纸终局展开',
+      subtitle: '三道正交自穿黄金缝合线骤然爆亮 · 将前方三维空间如纸张般折叠剪裁的猩金终极光束',
+      durationSec: 2.76,
+      archetype: 'orbital_kneel_snipe',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#e11d48',
+      secondaryHex: '#fbbf24',
+      apexLiftY: 2.15,
+      surgeZ: 1.05,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.96,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.07,
+      craterDepthM: 0.88,
+      coatWingFlare: 1.0,
+      constructMode: 'flying_sword_formation',
+    },
+  },
+
+  b_cheetah: {
+    characterId: 'b_cheetah',
+    tactical: {
+      id: 'b_cheetah_tac',
+      name: '音速电拐·Z字残影千斩',
+      subtitle: '雷影猎豹双臂电光拐刃弹出 · 以 2.6 米配重尾鞭高速折返撕裂防线',
+      durationSec: 1.44,
+      archetype: 'cleave_whirlwind',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#facc15',
+      secondaryHex: '#22d3ee',
+      apexLiftY: 1.65,
+      surgeZ: 2.35,
+      spinTurns: 2,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.42,
+      coatWingFlare: 0.9,
+      constructMode: 'apex_spectral_claw',
+    },
+    ultimate: {
+      id: 'b_cheetah_ult',
+      name: '雷影瞬闪·双刃过载超音速突刺',
+      subtitle: '背后矢量尾鞭全功率喷射 · 化作金色闪电贯通战场的超音速破空斩击',
+      durationSec: 2.52,
+      archetype: 'orbital_kneel_snipe',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#f59e0b',
+      secondaryHex: '#38bdf8',
+      apexLiftY: 2.10,
+      surgeZ: 2.65,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.92,
+      beamOrigin: 'weapon_muzzle',
+      beamPitchRad: -0.05,
+      craterDepthM: 0.72,
+      coatWingFlare: 1.0,
+      constructMode: 'flying_sword_formation',
+    },
+  },
+
+  b_crocodile: {
+    characterId: 'b_crocodile',
+    tactical: {
+      id: 'b_crocodile_tac',
+      name: '死亡翻滚·巨鳄吞噬锁咬',
+      subtitle: '右臂 1.8 米锯齿巨鳄重颚猛然合拢咬碎装甲 · 紧接 360° 死亡翻滚重砸',
+      durationSec: 1.68,
+      archetype: 'jaw_plasma_roar',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#10b981',
+      secondaryHex: '#f59e0b',
+      apexLiftY: 1.15,
+      surgeZ: 1.85,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.86,
+      coatWingFlare: 0.65,
+      constructMode: 'apex_spectral_claw',
+    },
+    ultimate: {
+      id: 'b_crocodile_ult',
+      name: '裂渊重锤·锯尾震地核咬冲击',
+      subtitle: '左手鳄尾重锤砸裂大地掀起岩浪 · 右臂巨鳄颚蓄能喷发翡翠裂渊熔流',
+      durationSec: 2.84,
+      archetype: 'seismic_titan_crush',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#059669',
+      secondaryHex: '#fbbf24',
+      apexLiftY: 1.55,
+      surgeZ: 1.40,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0.94,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.08,
+      craterDepthM: 1.18,
+      coatWingFlare: 0.8,
+      constructMode: 'whale_abyssal_maelstrom',
+    },
+  },
+
+  b_stag: {
+    characterId: 'b_stag',
+    tactical: {
+      id: 'b_stag_tac',
+      name: '霜冠突刺·极光骑枪三连贯',
+      subtitle: '十二叉冰晶鹿角翼冠释放寒霜风压 · 圣骑士腾跃连刺三道极光冰矛',
+      durationSec: 1.54,
+      archetype: 'cleave_whirlwind',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#38bdf8',
+      secondaryHex: '#e2e8f0',
+      apexLiftY: 1.95,
+      surgeZ: 2.05,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.48,
+      coatWingFlare: 1.0,
+      constructMode: 'flying_sword_formation',
+    },
+    ultimate: {
+      id: 'b_stag_ult',
+      name: '凛冬圣裁·十二角冠极光冰原炮',
+      subtitle: '十二叉冰晶神鹿角汇聚极地极光 · 沿极光骑枪倾泻冻结战场的冰蓝圣光',
+      durationSec: 2.74,
+      archetype: 'orbital_kneel_snipe',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#0ea5e9',
+      secondaryHex: '#a5f3fc',
+      apexLiftY: 2.25,
+      surgeZ: 1.15,
+      spinTurns: 1,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0.96,
+      beamOrigin: 'weapon_muzzle',
+      beamPitchRad: -0.04,
+      craterDepthM: 0.82,
+      coatWingFlare: 1.0,
+      constructMode: 'flying_sword_formation',
+    },
+  },
+
+  b_kangaroo: {
+    characterId: 'b_kangaroo',
+    tactical: {
+      id: 'b_kangaroo_tac',
+      name: '双簧终结',
+      subtitle: '实际双足承力；兽形检查尾端；不击飞、不定身',
+      durationSec: .94, archetype: 'boxer_bob_uppercut', cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#ef4444', secondaryHex: '#f59e0b',
+      apexLiftY: 0, surgeZ: 0, spinTurns: 0, slashWaveCount: 0, projectileCount: 0,
+      beamIntensity: 0, craterDepthM: 0, coatWingFlare: 0,
+    },
+    ultimate: {
+      id: 'b_kangaroo_ult',
+      name: '回弹兼容',
+      subtitle: '兽形双足齐越；机形保留另一只承靴；须真实触靶',
+      durationSec: 1.28, archetype: 'seismic_titan_crush', cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#dc2626', secondaryHex: '#fbbf24',
+      apexLiftY: 0, surgeZ: 0, spinTurns: 0, slashWaveCount: 0, projectileCount: 0,
+      beamIntensity: 0, craterDepthM: 0, coatWingFlare: 0,
+    },
+  },
+
+  b_chameleon: {
+    characterId: 'b_chameleon',
+    tactical: {
+      id: 'b_chameleon_tac',
+      name: '双目窥势',
+      subtitle: '两个真实炮塔目独立朝向，读取当前蓄射而不锁死目标，可接弹舌或侧让。',
+      durationSec: 1.48,
+      archetype: 'asura_six_arm_lash',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#2dd4bf',
+      secondaryHex: '#facc15',
+      apexLiftY: 0,
+      surgeZ: 0,
+      spinTurns: 0,
+      slashWaveCount: 0,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0,
+      coatWingFlare: 0,
+    },
+    ultimate: {
+      id: 'b_chameleon_ult',
+      name: '弹舌截瞬',
+      subtitle: '低处前向实触：先稳住对指足，沿真实颌舌放出一次，接触后慢撤，无激光束。',
+      durationSec: 2.64,
+      archetype: 'orbital_kneel_snipe',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#14b8a6',
+      secondaryHex: '#38bdf8',
+      apexLiftY: 0,
+      surgeZ: 0,
+      spinTurns: 0,
+      slashWaveCount: 0,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0,
+      coatWingFlare: 0,
+    },
+  },
+
+  // ===================== 11. 🩸 恐怖禁区·噩梦实录 (5) =====================
+  h_spider_bridge: {
+    characterId: 'h_spider_bridge',
+    tactical: {
+      id: 'h_spider_bridge_tac',
+      name: '断颈倒爬·反关节鬼爪撕袭',
+      subtitle: '腰椎180°反折如蛛桥突进 · 倒吊头骨32Hz抽帧死盯并甩出拖地血爪连撕',
+      durationSec: 1.56,
+      archetype: 'web_grapple_pounce',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#dc2626',
+      secondaryHex: '#f8fafc',
+      apexLiftY: 1.25,
+      surgeZ: 2.35,
+      spinTurns: 0,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.36,
+      coatWingFlare: 0.88,
+      constructMode: 'spider_laser_web',
+    },
+    ultimate: {
+      id: 'h_spider_bridge_ult',
+      name: '裂胸噬口·午夜怨灵脱臼尖啸',
+      subtitle: '枯瘦胸膛纵向撕裂成锯齿血口 · 90°断颈下颌骤然脱臼爆发猩红怨啸冲击波',
+      durationSec: 2.68,
+      archetype: 'jaw_plasma_roar',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#991b1b',
+      secondaryHex: '#ef4444',
+      apexLiftY: 1.95,
+      surgeZ: 1.15,
+      spinTurns: 0,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.88,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.06,
+      craterDepthM: 0.82,
+      coatWingFlare: 1.0,
+      constructMode: 'apex_spectral_claw',
+    },
+  },
+
+  h_ribcage_maw: {
+    characterId: 'h_ribcage_maw',
+    tactical: {
+      id: 'h_ribcage_maw_tac',
+      name: '六手破肋·枯爪锁喉拖拽',
+      subtitle: '二十八根惨白人肋猛然张裂 · 胸腔内六只枯骨人手异步抓出撕扯猎物',
+      durationSec: 1.62,
+      archetype: 'asura_six_arm_lash',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#b91c1c',
+      secondaryHex: '#e2e8f0',
+      apexLiftY: 1.10,
+      surgeZ: 1.75,
+      spinTurns: 0,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.48,
+      coatWingFlare: 0.92,
+      constructMode: 'apex_spectral_claw',
+    },
+    ultimate: {
+      id: 'h_ribcage_maw_ult',
+      name: '骨笼捕兽夹·三十六瞳血颌暴噬',
+      subtitle: '巨型胸肋铰链张开140°露出36只充血瞳群 · 窒息死停后如捕兽夹暴合咬碎虚空',
+      durationSec: 2.74,
+      archetype: 'seismic_titan_crush',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#7f1d1d',
+      secondaryHex: '#dc2626',
+      apexLiftY: 2.35,
+      surgeZ: 1.35,
+      spinTurns: 0,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.82,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.10,
+      craterDepthM: 0.96,
+      coatWingFlare: 1.0,
+      constructMode: 'tectonic_spike_eruption',
+    },
+  },
+
+  h_thousand_stare: {
+    characterId: 'h_thousand_stare',
+    tactical: {
+      id: 'h_thousand_stare_tac',
+      name: '百目同锁·裂瓷血泪凝视颤',
+      subtitle: '三十二只充血大眼骤然同步锁定观察者 · 裂纹白瓷碎面扩裂放出精神污染震波',
+      durationSec: 1.54,
+      archetype: 'naga_hypnotic_fangs',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#dc2626',
+      secondaryHex: '#f1f5f9',
+      apexLiftY: 1.45,
+      surgeZ: 1.05,
+      spinTurns: 0,
+      slashWaveCount: 2,
+      projectileCount: 0,
+      beamIntensity: 0.72,
+      beamOrigin: 'head_roar',
+      beamPitchRad: -0.04,
+      craterDepthM: 0.28,
+      coatWingFlare: 0.95,
+      constructMode: 'vortex_whip_dome',
+    },
+    ultimate: {
+      id: 'h_thousand_stare_ult',
+      name: '尸花四裂·四十八瞳猩红日冕',
+      subtitle: '惨白瓷面如尸花四瓣盛放 · 48瞳血丝日冕齐射精神撕裂红束并逆坠黑血泪雨',
+      durationSec: 2.72,
+      archetype: 'orbital_kneel_snipe',
+      cameraLock: 'flank_ballistic_wide',
+      primaryHex: '#991b1b',
+      secondaryHex: '#fca5a5',
+      apexLiftY: 2.25,
+      surgeZ: 0.65,
+      spinTurns: 0,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.96,
+      beamOrigin: 'chest_core',
+      beamPitchRad: -0.05,
+      craterDepthM: 0.68,
+      coatWingFlare: 1.0,
+      constructMode: 'vortex_whip_dome',
+    },
+  },
+
+  h_puppet_marionette: {
+    characterId: 'h_puppet_marionette',
+    tactical: {
+      id: 'h_puppet_marionette_tac',
+      name: '血丝猛拽·剪刀针爪偶妖连斩',
+      subtitle: '无形操偶师猛拉十四根猩红吊线 · 断颈瓷偶以28Hz诡异抽帧交叉挥落剪刀针爪',
+      durationSec: 1.58,
+      archetype: 'cleave_whirlwind',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#e11d48',
+      secondaryHex: '#e2e8f0',
+      apexLiftY: 1.68,
+      surgeZ: 1.85,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.34,
+      coatWingFlare: 0.90,
+      constructMode: 'spider_laser_web',
+    },
+    ultimate: {
+      id: 'h_puppet_marionette_ult',
+      name: '绞刑十字碎·百线断颈处决剧',
+      subtitle: '5.2米锈铁绞刑十字架炸裂成环绕飞刃 · 180°扭首瓷偶悬空猛坠撕裂傀儡剧场',
+      durationSec: 2.70,
+      archetype: 'blade_wheel_storm',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#be123c',
+      secondaryHex: '#fda4af',
+      apexLiftY: 2.65,
+      surgeZ: 1.60,
+      spinTurns: 1,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.78,
+      beamOrigin: 'overhead_stinger',
+      beamPitchRad: -0.18,
+      craterDepthM: 0.84,
+      coatWingFlare: 1.0,
+      constructMode: 'flying_sword_formation',
+    },
+  },
+
+  h_grave_centipede: {
+    characterId: 'h_grave_centipede',
+    tactical: {
+      id: 'h_grave_centipede_tac',
+      name: '三十二手狂抓·骨脊浪潮绞袭',
+      subtitle: '十六对惨白人骨手臂沿脊椎掀起狂乱抓挠浪潮 · 四裂头骨喷吐血舌突刺撕咬',
+      durationSec: 1.60,
+      archetype: 'asura_six_arm_lash',
+      cameraLock: 'dynamic_melee_orbit',
+      primaryHex: '#be123c',
+      secondaryHex: '#f8fafc',
+      apexLiftY: 1.38,
+      surgeZ: 2.15,
+      spinTurns: 0,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0,
+      craterDepthM: 0.52,
+      coatWingFlare: 0.94,
+      constructMode: 'vortex_whip_dome',
+    },
+    ultimate: {
+      id: 'h_grave_centipede_ult',
+      name: '万人冢骨塔·三十二指齐临死寂狱',
+      subtitle: '5.5米人骨百足轰然人立化作骨塔 · 三十二只枯手组成暗黑光环死寂齐指后引爆骨渊崩塌',
+      durationSec: 2.76,
+      archetype: 'seismic_titan_crush',
+      cameraLock: 'sovereign_dramatic_low',
+      primaryHex: '#881337',
+      secondaryHex: '#fb7185',
+      apexLiftY: 2.55,
+      surgeZ: 1.45,
+      spinTurns: 0,
+      slashWaveCount: 3,
+      projectileCount: 0,
+      beamIntensity: 0.84,
+      beamOrigin: 'head_roar',
+      beamPitchRad: -0.14,
+      craterDepthM: 0.98,
+      coatWingFlare: 1.0,
+      constructMode: 'tectonic_spike_eruption',
+    },
+  },
+};
+
+export function getCharacterSkillLoadout(charId: CybertronCharacterId): CharacterSkillLoadout {
+  return CHARACTER_SKILL_REGISTRY[charId];
+}
+
+export function resolveSkillConstructMode(
+  charId: CybertronCharacterId,
+  spec: SingleSkillSpec
+): SkillConstructMode {
+  if (charId === 'optimus') return 'optimus_sakuga';
+  if (charId === 'spider') return 'spider_laser_web';
+  if (charId === 'b_whale') return 'whale_abyssal_maelstrom';
+  if (charId === 'b_scorpion') return 'scorpion_venom_lance';
+  if (charId === 'bumblebee') return 'bumblebee_hornet_blitz';
+  if (charId === 'grimlock') return 'grimlock_magma_tyrant';
+  if (charId === 'skydragon') return 'skydragon_celestial_tempest';
+  if (charId === 'devastator') return 'devastator_vortex_grinder';
+  if (spec.constructMode) return spec.constructMode;
+
+  switch (spec.archetype) {
+    case 'immortal_flying_sword':
+    case 'blade_wheel_storm':
+      return 'flying_sword_formation';
+    case 'ninja_blink_cross':
+    case 'web_grapple_pounce':
+    case 'boxer_bob_uppercut':
+      return 'afterimage_blitz';
+    case 'seismic_titan_crush':
+    case 'pincer_stinger_overstrike':
+      return 'tectonic_spike_eruption';
+    case 'asura_six_arm_lash':
+    case 'naga_hypnotic_fangs':
+      return 'vortex_whip_dome';
+    case 'taichi_qi_burst':
+      return 'taichi_bagua_domain';
+    case 'cleave_whirlwind':
+    case 'jaw_plasma_roar':
+      return 'apex_spectral_claw';
+    case 'aerial_strafe_dive':
+    case 'coiled_dragon_ascent':
+    case 'orbital_kneel_snipe':
+    case 'shield_ram_drill':
+    default:
+      return 'mach_piercer_lance';
+  }
+}
+
+export interface EvaluatedSkillKinematics {
+  active: boolean;
+  liftY: number;
+  surgeZ: number;
+  lateralX: number;
+  crouchDepth: number;
+  strikeDrive: number;
+  torsoPitchRad: number;
+  torsoYawRad: number;
+  leftArmSweep: number;
+  kneeSplit: number;
+  meleeComboU: number;
+  jetpackBoost: number;
+  beamIntensity: number;
+  coatWingFlare: number;
+  fovKickDeg: number;
+  climaxWindow: boolean;
+  /** C² smooth multi-jointed arm & gaze counter-rotation channels */
+  rightArmPitchRad?: number;
+  rightArmYawRad?: number;
+  leftArmPitchRad?: number;
+  leftArmYawRad?: number;
+  headCounterYawRad?: number;
+  constructProgress01?: number;
+  /** Secondary anatomical dynamics channels for Spider 8-spears & Scorpion 9-seg tail / crushers */
+  spearStrike01?: number;
+  tailWhip?: number;
+  crusherSnap01?: number;
+}
+
+/** C² Quintic Perlin Smootherstep: zero 1st AND 2nd derivative at endpoints -> silky fluid motion! */
+function smootherstep(edge0: number, edge1: number, x: number): number {
+  const t = clamp01((x - edge0) / Math.max(1e-5, edge1 - edge0));
+  return t * t * t * (t * (t * 6 - 15) + 10);
+}
+
+/**
+ * Pure Zero-GC C² Quintic evaluator for all 32 Tactical & 32 Ultimate character skills.
+ * `u01` in [0, 1] is normalized skill time.
+ */
+export function evaluateCharacterSkillKinematicsInPlace(
+  spec: SingleSkillSpec,
+  u01: number,
+  out: EvaluatedSkillKinematics
+): void {
+  const u = clamp01(u01);
+  const env = Math.sin(Math.PI * u);
+  const c2 = env * env;
+  // Secondary limb overlap lags torso by ~5% normalized phase for organic follow-through!
+  const uLag = clamp01(u * 1.05 - 0.045);
+
+  out.active = u > 0.001 && u < 0.999;
+  out.liftY = 0;
+  out.surgeZ = 0;
+  out.lateralX = 0;
+  out.crouchDepth = 0;
+  out.strikeDrive = 0;
+  out.torsoPitchRad = 0;
+  out.torsoYawRad = 0;
+  out.leftArmSweep = 0;
+  out.kneeSplit = 0;
+  out.meleeComboU = 0;
+  out.jetpackBoost = 0;
+  out.beamIntensity = 0;
+  out.coatWingFlare = spec.coatWingFlare * smootherstep(0.0, 0.24, u) * (1 - smootherstep(0.78, 1.0, u));
+  out.fovKickDeg = 0;
+  out.climaxWindow = u >= 0.56 && u <= 0.66;
+  out.rightArmPitchRad = 0;
+  out.rightArmYawRad = 0;
+  out.leftArmPitchRad = 0;
+  out.leftArmYawRad = 0;
+  out.headCounterYawRad = 0;
+  out.constructProgress01 = smootherstep(0.06, 0.94, u);
+  out.spearStrike01 = 0;
+  out.tailWhip = 0;
+  out.crusherSnap01 = 0;
+
+  switch (spec.archetype) {
+    case 'cleave_whirlwind':
+    case 'blade_wheel_storm':
+    case 'asura_six_arm_lash': {
+      const windup = Math.sin(Math.PI * smootherstep(0.0, 0.24, u));
+      const release = smootherstep(0.18, 0.68, u) * (1 - smootherstep(0.76, 1.0, u));
+      const armLag = smootherstep(0.20, 0.72, uLag) * (1 - smootherstep(0.78, 1.0, uLag));
+      out.crouchDepth = 0.34 * windup;
+      out.liftY = spec.apexLiftY * Math.sin(Math.PI * smootherstep(0.14, 0.88, u));
+      out.surgeZ = spec.surgeZ * Math.sin(Math.PI * smootherstep(0.16, 0.92, u));
+      out.torsoYawRad = spec.spinTurns * Math.PI * 2 * smootherstep(0.14, 0.86, u) * c2;
+      out.torsoPitchRad = 0.26 * release - 0.16 * windup;
+      out.meleeComboU = smootherstep(0.10, 0.88, u);
+      out.leftArmSweep = 0.78 * armLag;
+      out.rightArmPitchRad = 0.55 * windup - 1.18 * armLag;
+      out.rightArmYawRad = -0.62 * windup + 0.95 * armLag;
+      out.leftArmPitchRad = -0.72 * armLag;
+      out.leftArmYawRad = 0.68 * armLag;
+      out.headCounterYawRad = -out.torsoYawRad * 0.28;
+      out.jetpackBoost = spec.apexLiftY > 1.5 ? env * 0.85 : 0;
+      out.spearStrike01 = release * c2;
+      out.fovKickDeg = 4.2 * release;
+      break;
+    }
+
+    case 'boxer_bob_uppercut': {
+      const weave = Math.sin(u * Math.PI * 3.0) * (1 - smootherstep(0.55, 1.0, u));
+      const upper = Math.sin(Math.PI * smootherstep(0.30, 0.88, u));
+      const upperLag = Math.sin(Math.PI * smootherstep(0.32, 0.90, uLag));
+      out.lateralX = weave * 0.68 * c2;
+      out.crouchDepth = Math.max(0, -weave) * 0.45;
+      out.liftY = spec.apexLiftY * upper * c2;
+      out.surgeZ = spec.surgeZ * smootherstep(0.16, 0.70, u) * (1 - smootherstep(0.74, 1.0, u));
+      out.strikeDrive = -1.18 * upper;
+      out.torsoYawRad = -0.62 * upper * c2;
+      out.torsoPitchRad = -0.24 * upper + 0.28 * out.crouchDepth;
+      out.rightArmPitchRad = -1.45 * upperLag;
+      out.rightArmYawRad = -0.45 * upperLag;
+      out.leftArmPitchRad = -0.58 * c2;
+      out.leftArmYawRad = 0.42 * c2;
+      out.headCounterYawRad = 0.42 * upper * c2;
+      out.fovKickDeg = 4.8 * upper;
+      break;
+    }
+
+    case 'aerial_strafe_dive':
+    case 'coiled_dragon_ascent': {
+      const ascend = smootherstep(0.0, 0.44, u);
+      const descend = 1.0 - smootherstep(0.68, 1.0, u);
+      const hover = ascend * descend;
+      out.liftY = spec.apexLiftY * hover;
+      out.surgeZ = spec.surgeZ * Math.sin(Math.PI * smootherstep(0.04, 0.96, u));
+      out.torsoPitchRad = (spec.surgeZ > 0.8 ? 0.42 : -0.18) * hover;
+      out.torsoYawRad = spec.spinTurns * Math.PI * 2 * smootherstep(0.14, 0.86, u) * c2;
+      out.jetpackBoost = hover;
+      out.meleeComboU = spec.slashWaveCount > 0 ? smootherstep(0.18, 0.86, u) : 0;
+      out.rightArmPitchRad = -0.92 * hover;
+      out.rightArmYawRad = 0.36 * Math.sin(Math.PI * 2 * uLag) * hover;
+      out.leftArmPitchRad = -0.78 * hover;
+      out.leftArmYawRad = -0.42 * hover;
+      out.headCounterYawRad = -out.torsoYawRad * 0.22;
+      if (spec.beamIntensity > 0.01) {
+        out.beamIntensity =
+          spec.beamIntensity * smootherstep(0.28, 0.40, u) * (1 - smootherstep(0.80, 0.94, u));
+      }
+      out.fovKickDeg = 5.0 * hover;
+      out.climaxWindow = u >= 0.62 && u <= 0.72;
+      break;
+    }
+
+    case 'seismic_titan_crush': {
+      const coil = Math.sin(Math.PI * smootherstep(0.0, 0.20, u));
+      const leapArc = Math.sin(Math.PI * smootherstep(0.16, 0.58, u));
+      const impactHold = smootherstep(0.54, 0.62, u) * (1 - smootherstep(0.78, 1.0, u));
+      out.crouchDepth = 0.42 * coil + 0.58 * impactHold;
+      out.liftY = spec.apexLiftY * leapArc;
+      out.surgeZ = spec.surgeZ * smootherstep(0.16, 0.60, u) * (1 - smootherstep(0.78, 1.0, u));
+      out.strikeDrive = -0.98 * leapArc + 1.38 * impactHold;
+      out.kneeSplit = 0.65 * impactHold;
+      out.torsoPitchRad = -0.28 * leapArc + 0.56 * impactHold;
+      out.torsoYawRad = spec.spinTurns * Math.PI * 2 * smootherstep(0.18, 0.56, u);
+      out.rightArmPitchRad = -1.55 * leapArc + 1.12 * impactHold;
+      out.leftArmPitchRad = -1.35 * leapArc + 0.88 * impactHold;
+      out.leftArmSweep = 0.55 * impactHold;
+      out.jetpackBoost = leapArc * 0.95;
+      if (spec.beamIntensity > 0.01) {
+        out.beamIntensity =
+          spec.beamIntensity * smootherstep(0.58, 0.66, u) * (1 - smootherstep(0.88, 0.98, u));
+      }
+      out.fovKickDeg = 6.2 * impactHold;
+      out.climaxWindow = u >= 0.56 && u <= 0.64;
+      break;
+    }
+
+    case 'orbital_kneel_snipe':
+    case 'jaw_plasma_roar':
+    case 'pincer_stinger_overstrike': {
+      const brace = smootherstep(0.0, 0.22, u) * (1 - smootherstep(0.84, 1.0, u));
+      const recoil = Math.sin(Math.PI * smootherstep(0.32, 0.74, u));
+      out.crouchDepth = 0.36 * brace;
+      out.kneeSplit = 0.48 * brace;
+      out.liftY = spec.apexLiftY * c2;
+      out.surgeZ = spec.surgeZ * recoil;
+      out.torsoPitchRad = 0.18 * brace - 0.24 * recoil;
+      out.leftArmSweep = 0.45 * brace;
+      out.rightArmPitchRad = -0.82 * brace - 0.28 * recoil;
+      out.leftArmPitchRad = -0.68 * brace;
+      out.leftArmYawRad = 0.35 * brace;
+      if (spec.slashWaveCount > 0) {
+        out.meleeComboU = smootherstep(0.16, 0.82, u);
+      }
+      if (spec.beamIntensity > 0.01) {
+        out.beamIntensity =
+          spec.beamIntensity * smootherstep(0.24, 0.36, u) * (1 - smootherstep(0.82, 0.95, u));
+      }
+      // Coiled bowstring windup [-0.55] -> violent forward overhead stinger whip [+1.18] + crusher clamp!
+      const tailCoil = Math.sin(Math.PI * smootherstep(0.0, 0.26, u));
+      const tailSnap = smootherstep(0.24, 0.42, u) * (1 - smootherstep(0.80, 0.98, u));
+      out.tailWhip = (-0.55 * tailCoil + 1.18 * tailSnap) * c2;
+      out.crusherSnap01 = smootherstep(0.18, 0.38, u) * (1 - smootherstep(0.78, 0.98, u)) * c2;
+      out.fovKickDeg = 4.6 * brace;
+      out.climaxWindow = u >= 0.36 && u <= 0.46;
+      break;
+    }
+
+    case 'shield_ram_drill':
+    case 'ninja_blink_cross':
+    case 'web_grapple_pounce': {
+      const windup = Math.sin(Math.PI * smootherstep(0.0, 0.20, u));
+      const dash = smootherstep(0.16, 0.62, u) * (1 - smootherstep(0.74, 1.0, u));
+      const slashSnap = smootherstep(0.20, 0.68, uLag) * (1 - smootherstep(0.76, 1.0, uLag));
+      out.crouchDepth = 0.38 * windup;
+      out.liftY = spec.apexLiftY * Math.sin(Math.PI * smootherstep(0.16, 0.82, u));
+      out.surgeZ = spec.surgeZ * dash;
+      out.lateralX =
+        spec.archetype === 'ninja_blink_cross'
+          ? Math.sin(u * Math.PI * 3.0) * 0.82 * c2
+          : 0;
+      out.torsoPitchRad = 0.44 * dash - 0.14 * windup;
+      out.torsoYawRad = spec.spinTurns * Math.PI * 2 * smootherstep(0.18, 0.80, u) * c2;
+      out.meleeComboU = smootherstep(0.14, 0.84, u);
+      out.rightArmPitchRad = 0.48 * windup - 1.25 * slashSnap;
+      out.rightArmYawRad = -0.55 * windup + 0.85 * slashSnap;
+      out.leftArmPitchRad =
+        spec.archetype === 'shield_ram_drill' ? -0.95 * dash : -0.88 * slashSnap;
+      out.leftArmYawRad = spec.archetype === 'shield_ram_drill' ? 0.65 * dash : -0.58 * slashSnap;
+      out.headCounterYawRad = -out.torsoYawRad * 0.32;
+      out.spearStrike01 = slashSnap * c2;
+      if (spec.beamIntensity > 0.01) {
+        out.beamIntensity =
+          spec.beamIntensity * smootherstep(0.30, 0.42, u) * (1 - smootherstep(0.82, 0.95, u));
+      }
+      out.fovKickDeg = 5.4 * dash;
+      out.climaxWindow = u >= 0.52 && u <= 0.62;
+      break;
+    }
+
+    case 'taichi_qi_burst':
+    case 'naga_hypnotic_fangs':
+    case 'immortal_flying_sword': {
+      const poise = smootherstep(0.0, 0.26, u) * (1 - smootherstep(0.82, 1.0, u));
+      const release = Math.sin(Math.PI * smootherstep(0.24, 0.88, u));
+      const handArc = Math.sin(Math.PI * 2.0 * smootherstep(0.08, 0.92, uLag));
+      out.liftY = spec.apexLiftY * release;
+      out.surgeZ = spec.surgeZ * release;
+      out.torsoYawRad =
+        (spec.spinTurns * Math.PI * 2 * smootherstep(0.14, 0.84, u) + 0.28 * handArc) * c2;
+      out.torsoPitchRad = -0.14 * poise + 0.18 * release;
+      out.leftArmSweep = 0.82 * poise;
+      out.rightArmPitchRad = -1.12 * release - 0.35 * poise;
+      out.rightArmYawRad = 0.58 * handArc * poise;
+      out.leftArmPitchRad = -0.86 * poise - 0.32 * release;
+      out.leftArmYawRad = -0.52 * handArc * poise;
+      out.headCounterYawRad = -0.25 * handArc * c2;
+      out.meleeComboU = spec.slashWaveCount > 0 ? smootherstep(0.16, 0.86, u) : 0;
+      if (spec.beamIntensity > 0.01) {
+        out.beamIntensity =
+          spec.beamIntensity * smootherstep(0.28, 0.40, u) * (1 - smootherstep(0.82, 0.95, u));
+      }
+      out.fovKickDeg = 4.2 * release;
+      out.climaxWindow = u >= 0.48 && u <= 0.58;
+      break;
+    }
+  }
+}
+
+export interface LockedCombatCameraShot {
+  pos: [number, number, number];
+  target: [number, number, number];
+  fov: number;
+  rollRad: number;
+}
+
+/**
+ * Computes a rock-solid LOCKED camera shot during `F` (Ion Cannon), `V` (Jetpack Salvo),
+ * `Q` (Matrix HyperBeam), and all 32 Character Tactical (`R`) / Ultimate (`T`) skills!
+ *
+ * CRITICAL ANTI-WHITEOUT GUARANTEE:
+ * Instead of sitting directly in front of the muzzle/beam at `[+3.8, 2.2, +14]` where
+ * additive plasma spheres, ground detonations, and hyper-beams stack along the view ray
+ * and wash out the screen to solid white, `flank_ballistic_wide` locks onto an epic
+ * 3/4 lateral-flank tactical observation angle (`x = +10.2m`, `y = 4.35m`, `z = +7.2m`)
+ * looking diagonally across `[x = -0.35m, y = 2.65m, z = +4.8m]` so the mecha AND the
+ * entire downrange beam / anti-air salvo / ground crater are framed side-by-side against
+ * the dark studio backdrop with ZERO lens blowout!
+ */
+export function evaluateLockedCombatCameraShotInPlace(
+  mode: SkillCameraLockMode,
+  actorX: number,
+  actorZ: number,
+  liftY: number,
+  cannonPitchDeg: number,
+  out: LockedCombatCameraShot
+): void {
+  const skyFactor = clamp01((cannonPitchDeg - 5) / 38);
+
+  switch (mode) {
+    case 'flank_ballistic_wide': {
+      out.pos[0] = actorX + 10.45;
+      out.pos[1] = 4.35 + liftY * 0.42 + skyFactor * 0.85;
+      out.pos[2] = actorZ + 7.35 + skyFactor * 1.35;
+      out.target[0] = actorX - 0.35;
+      out.target[1] = 2.55 + liftY * 0.48 + skyFactor * 1.45;
+      out.target[2] = actorZ + 4.35;
+      out.fov = 44;
+      out.rollRad = -0.018;
+      break;
+    }
+
+    case 'dynamic_melee_orbit': {
+      out.pos[0] = actorX + 6.85;
+      out.pos[1] = 3.25 + liftY * 0.45;
+      out.pos[2] = actorZ + 9.45;
+      out.target[0] = actorX + 0.15;
+      out.target[1] = 2.75 + liftY * 0.55;
+      out.target[2] = actorZ + 1.45;
+      out.fov = 43;
+      out.rollRad = -0.022;
+      break;
+    }
+
+    case 'aerial_sky_track': {
+      out.pos[0] = actorX + 8.65;
+      out.pos[1] = 3.65 + liftY * 0.52;
+      out.pos[2] = actorZ + 10.65;
+      out.target[0] = actorX;
+      out.target[1] = 3.15 + liftY * 0.68;
+      out.target[2] = actorZ + 1.25;
+      out.fov = 45;
+      out.rollRad = -0.02;
+      break;
+    }
+
+    case 'sovereign_dramatic_low': {
+      out.pos[0] = actorX - 7.85;
+      out.pos[1] = 3.55 + liftY * 0.38;
+      out.pos[2] = actorZ + 9.85;
+      out.target[0] = actorX + 0.2;
+      out.target[1] = 2.65 + liftY * 0.48;
+      out.target[2] = actorZ + 1.35;
+      out.fov = 44;
+      out.rollRad = 0.02;
+      break;
+    }
+  }
+}
+

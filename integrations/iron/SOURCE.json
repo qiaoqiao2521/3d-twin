@@ -1,0 +1,16 @@
+{
+  "repository": "https://github.com/qiaoqiao2521/iron",
+  "revision": "14230009d9b4066b5c9baaf2d8f0bba3d015bb64",
+  "runtime": "3d-twin / ?mode=iron",
+  "upstreamPaths": [
+    "src",
+    "shared/paleo",
+    "public"
+  ],
+  "historicalToolsExcluded": [
+    "standalone HTML/Vite config",
+    "cross-origin embed protocol",
+    "old two-repository sync",
+    "generated QA videos/screenshots"
+  ]
+}

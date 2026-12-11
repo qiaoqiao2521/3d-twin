@@ -70,3 +70,12 @@ test('demo URLs cannot supply arbitrary iframe destinations or unknown runtime m
   assert.deepEqual(resolveWorkspaceLocation('?workspace=open-demos&demo=../../other'), { workspace: 'open-demos' });
   assert.deepEqual(resolveWorkspaceLocation('?workspace=open-demos&demo=rftwin&source=anything'), { workspace: 'open-demos', demo: 'rftwin', source: 'local' });
 });
+
+test('iron native views and previous same-project URLs resolve to one workspace', () => {
+  assert.deepEqual(resolveWorkspaceLocation('?mode=iron&review=grimlock-cutaway'), { workspace:'iron', ironView:'cutaway' });
+  assert.deepEqual(resolveWorkspaceLocation('?mode=iron&view=paleo&species=stegosaurus'), { workspace:'iron', ironView:'paleo' });
+  const check = workspaceSearch({workspace:'iron',ironView:'inspect'}, '?mode=iron&ironView=paleo&character=grimlock');
+  assert.deepEqual(resolveWorkspaceLocation(check), {workspace:'iron',ironView:'inspect'});
+  assert(!workspaceSearch({workspace:'warehouse'},check).includes('iron'));
+  assert.deepEqual(resolveWorkspaceLocation('?mode=iron&ironView=https://example.com'), {workspace:'iron'});
+});

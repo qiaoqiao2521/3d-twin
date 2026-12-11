@@ -1,0 +1,30 @@
+@import '../../shared/paleo/viewer.css';
+
+.paleo-observation, .paleo-anatomy { margin: 22px 0; padding-top: 4px; border-top: 1px solid #41513f; }
+.paleo-observation h3 { margin-top: 15px; }
+.paleo-observation input[type="file"] { max-width: 100%; font-size: 12px; }
+.paleo-observation input[type="file"]::file-selector-button { border: 1px solid #687b62; border-radius: 5px; padding: 7px; margin-right: 8px; background: #263c2c; color: #edf1e8; cursor: pointer; }
+.paleo-import-text { margin: 14px 0; font-size: 12px; }
+.paleo-import-text summary { cursor: pointer; color: #c4d3bb; }
+.paleo-import-text label { margin-top: 12px; }
+.paleo-import-text textarea { display: block; width: 100%; resize: vertical; background: #0e1913; color: #e4ecdf; border: 1px solid #5d7163; border-radius: 5px; padding: 8px; font: 11px/1.6 monospace; margin-bottom: 8px; }
+.paleo-import-error { color: #f0c2a5; font-size: 12px; line-height: 1.6; }
+.paleo-imported-record { background: #1a2a20; border-left: 2px solid #b9c68a; border-radius: 3px; padding: 12px; margin-top: 16px; font-size: 12px; line-height: 1.65; }
+.paleo-imported-record h4 { margin: 0 0 10px; font-size: 14px; }
+.paleo-imported-record dl { margin: 0; }
+.paleo-imported-record dt { color: #acbca1; margin-top: 8px; }
+.paleo-imported-record dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.paleo-imported-record button { margin: 4px 5px 0 0; }
+.paleo-record-id { font-size: 10px; color: #98aa90; overflow-wrap: anywhere; }
+.paleo-feature-buttons, .paleo-structure-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.paleo-feature-buttons button { font-size: 12px; padding: 7px 9px; }
+.paleo-feature-detail { padding: 14px 0 2px; font-size: 13px; line-height: 1.75; }
+.paleo-feature-detail h4 { margin: 0 0 6px; font-size: 16px; }
+.paleo-feature-detail p { margin: 8px 0; }
+.paleo-feature-detail .paleo-sources { margin: 9px 0 16px; }
+.paleo-mechanical-control { bottom: 80px; right: 22px; width: fit-content; max-width: calc(100% - 44px); background: #14271eea; border: 1px solid #61745e; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+.paleo-mechanical-control strong { font-size: 13px; }
+.paleo-mechanical-control label { display: flex; justify-content: space-between; gap: 14px; }
+.paleo-mechanical-control input { width: 100%; accent-color: #c0d0a9; }
+.paleo-mechanical-control button { padding: 6px 8px; font-size: 11px; }
+@media (max-width: 780px) { .paleo-mechanical-control { left: 10px; right: 10px; bottom: 60px; max-width: calc(100% - 20px); padding: 8px; gap: 5px; } }

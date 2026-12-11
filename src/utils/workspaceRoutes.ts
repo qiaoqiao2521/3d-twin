@@ -2,7 +2,9 @@ import { isOpenDemoId, type OpenDemoRoute } from './openDemos.ts';
 import { isHardwareId, type HardwareRoute } from './hardware.ts';
 
 export type EngineeringMode = 'cad_hub' | 'sandbox' | 'mars_combat';
-export type WorkspaceRoute = { workspace: 'iron' } | { workspace: 'warehouse' } | { workspace: 'automotive' } | { workspace: 'engineering'; mode: EngineeringMode } | OpenDemoRoute | HardwareRoute;
+export type IronView = 'inspect' | 'paleo' | 'cutaway';
+export type IronRoute = { workspace: 'iron'; ironView?: IronView };
+export type WorkspaceRoute = IronRoute | { workspace: 'warehouse' } | { workspace: 'automotive' } | { workspace: 'engineering'; mode: EngineeringMode } | OpenDemoRoute | HardwareRoute;
 
 /** Existing shared links stay valid; an unqualified visit opens engineering. */
 export function resolveWorkspaceLocation(search: string): WorkspaceRoute {
@@ -24,7 +26,13 @@ export function resolveWorkspaceLocation(search: string): WorkspaceRoute {
   }
   if (mode === 'warehouse' || params.get('workspace') === 'warehouse') return { workspace: 'warehouse' };
   if (mode === 'automotive' || params.get('workspace') === 'automotive') return { workspace: 'automotive' };
-  if (mode === 'iron' || params.get('workspace') === 'iron') return { workspace: 'iron' };
+  if (mode === 'iron' || params.get('workspace') === 'iron') {
+    const view = params.get('ironView');
+    if (view === 'inspect' || view === 'paleo' || view === 'cutaway') return { workspace: 'iron', ironView: view };
+    if (params.get('review') === 'grimlock-cutaway') return { workspace: 'iron', ironView: 'cutaway' };
+    if (params.get('view') === 'paleo') return { workspace: 'iron', ironView: 'paleo' };
+    return { workspace: 'iron' };
+  }
   if (params.get('sandbox') === '1' || mode === 'sandbox') return { workspace: 'engineering', mode: 'sandbox' };
   if (mode === 'mars_combat') return { workspace: 'engineering', mode: 'mars_combat' };
   return { workspace: 'engineering', mode: 'cad_hub' };
@@ -37,6 +45,9 @@ export function workspaceSearch(route: WorkspaceRoute, currentSearch = ''): stri
   params.delete('autostart');
   params.delete('demo');
   params.delete('source');
+  params.delete('ironView');
+  params.delete('review');
+  if (route.workspace !== 'iron') for (const key of ['character', 'engine', 'species']) params.delete(key);
   for (const key of ['asset', 'view', 'model', 'file']) params.delete(key);
   if (route.workspace === 'hardware') {
     params.delete('mode');
@@ -58,6 +69,7 @@ export function workspaceSearch(route: WorkspaceRoute, currentSearch = ''): stri
     }
     return `?${params.toString()}`;
   }
+  if (route.workspace === 'iron' && route.ironView) params.set('ironView',route.ironView);
   params.set('mode', route.workspace !== 'engineering' ? route.workspace : route.mode === 'cad_hub' ? 'hangar' : route.mode);
   return `?${params.toString()}`;
 }

@@ -1,0 +1,17 @@
+{
+  "name": "@3d-twin/iron",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "cannon-es": "0.20.0",
+    "lucide-react": "0.546.0",
+    "three": "0.187.0"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0"
+  }
+}

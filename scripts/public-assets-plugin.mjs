@@ -9,7 +9,7 @@ import { linkOrCopy } from './hardware/common.mjs';
  */
 export function originalPublicAssets() {
   let config;
-  const protectedRoots = ['hardware', 'draco', 'baselines', 'robotics_glb', 'open-demos', 'integrations/smart-warehouse', 'twins'];
+  const protectedRoots = ['iron', 'hardware', 'draco', 'baselines', 'robotics_glb', 'open-demos', 'integrations/smart-warehouse', 'twins'];
   const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.map': 'application/json', '.xml': 'application/xml', '.urdf': 'application/xml', '.xacro': 'application/xml', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.ico': 'image/x-icon', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.wasm': 'application/wasm', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.otf': 'font/otf', '.pdf': 'application/pdf', '.gz': 'application/gzip', '.zip': 'application/zip', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.csv': 'text/csv; charset=utf-8', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.mp4': 'video/mp4', '.webm': 'video/webm' };
   function guard(root) {
     return async (request, response, next) => {

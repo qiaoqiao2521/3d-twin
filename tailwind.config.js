@@ -6,6 +6,7 @@ export default {
     './index.tsx',
     './App.tsx',
     './src/**/*.{ts,tsx}',
+    './integrations/iron/{src,shared}/**/*.{ts,tsx}',
     './integrations/automotive/auto-atlas/src/**/*.{ts,tsx}'
   ],
   theme: {
