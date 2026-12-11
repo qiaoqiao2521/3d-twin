@@ -117,7 +117,7 @@ export interface SpatialAudioTelemetry {
  * 2. Superconducting Electromagnetic Sub-Bass Vortex Hum (44Hz / 88Hz detuned sub-drone)
  * 3. 120 km/h Wet Highway Tire & V8 Turbine Cruise Drone
  * 4. Armor Latch Slam & Heavy Mecha Landing Impact Cannon
- * 5. 3D HRTF Spatial Proximity Reactor/Micro-Actuator Hum & Armor Shift-Clash Engine
+ * 5. 3D HRTF spatial positioning for short effects
  */
 export class TransformiumAudioSynth {
   private ctx: AudioContext | null = null;
@@ -129,14 +129,9 @@ export class TransformiumAudioSynth {
   private servoOsc: OscillatorNode | null = null;
   private servoFilter: BiquadFilterNode | null = null;
   private servoGain: GainNode | null = null;
-  private roadGain: GainNode | null = null;
   private spatialPanner: PannerNode | null = null;
-  private spatialHumFilter: BiquadFilterNode | null = null;
-  private spatialHumGain: GainNode | null = null;
-  private spatialHarmonicOsc: OscillatorNode | null = null;
-  private spatialHarmonicGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
-  private muted = false;
+  private muted = true;
   private servoWhineMix = 0.65;
   private subBassMix = 0.80;
   private prevProgress = 0;
@@ -175,7 +170,7 @@ export class TransformiumAudioSynth {
     createEmptyHorrorAudioFrameModulation();
 
   public unlock(): void {
-    if (typeof window === 'undefined') return;
+    if (this.muted || typeof window === 'undefined') return;
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||
@@ -186,9 +181,10 @@ export class TransformiumAudioSynth {
       this.ctx = ctx;
 
       const master = ctx.createGain();
-      master.gain.value = this.muted ? 0 : 0.42;
+      master.gain.value = 0;
       master.connect(ctx.destination);
       this.masterGain = master;
+      master.gain.setTargetAtTime(0.32, ctx.currentTime, 0.025);
 
       // White noise buffer for pneumatic bursts, wet road spray, and metallic transients
       const bufLen = ctx.sampleRate * 2;
@@ -246,22 +242,6 @@ export class TransformiumAudioSynth {
       }
       this.chimeGain = chimeGain;
 
-      // 3. 120 km/h wet tire & highway turbine rush
-      const roadSrc = ctx.createBufferSource();
-      roadSrc.buffer = nBuf;
-      roadSrc.loop = true;
-      const roadFilter = ctx.createBiquadFilter();
-      roadFilter.type = 'bandpass';
-      roadFilter.frequency.value = 420;
-      roadFilter.Q.value = 0.9;
-      const roadGain = ctx.createGain();
-      roadGain.gain.value = 0.0;
-      roadSrc.connect(roadFilter);
-      roadFilter.connect(roadGain);
-      roadGain.connect(master);
-      roadSrc.start();
-      this.roadGain = roadGain;
-
       // 4. Pitch-tracked hydraulic servo actuator whine (modulated by |dp/dt|)
       const servoOsc = ctx.createOscillator();
       servoOsc.type = 'sawtooth';
@@ -280,7 +260,7 @@ export class TransformiumAudioSynth {
       this.servoFilter = servoFilter;
       this.servoGain = servoGain;
 
-      // 5. 3D HRTF Spatial Panner + Proximity Mechanical Reactor Hum & Micro-Servo Harmonic
+      // 5. HRTF Spatial Panner: no continuous reactor or mechanical hum.
       const panner = ctx.createPanner();
       panner.panningModel = 'HRTF';
       panner.distanceModel = 'inverse';
@@ -291,47 +271,6 @@ export class TransformiumAudioSynth {
       panner.coneOuterAngle = 360;
       panner.connect(master);
       this.spatialPanner = panner;
-
-      const humFilter = ctx.createBiquadFilter();
-      humFilter.type = 'lowpass';
-      humFilter.frequency.value = 420;
-      humFilter.Q.value = 2.6;
-
-      const humGain = ctx.createGain();
-      humGain.gain.value = 0.0;
-      humFilter.connect(humGain);
-      humGain.connect(panner);
-
-      const reactorCoreOsc = ctx.createOscillator();
-      reactorCoreOsc.type = 'sawtooth';
-      reactorCoreOsc.frequency.value = 55.0;
-      reactorCoreOsc.connect(humFilter);
-      reactorCoreOsc.start();
-
-      const reactorOctOsc = ctx.createOscillator();
-      reactorOctOsc.type = 'triangle';
-      reactorOctOsc.frequency.value = 110.4;
-      reactorOctOsc.connect(humFilter);
-      reactorOctOsc.start();
-
-      const harmOsc = ctx.createOscillator();
-      harmOsc.type = 'triangle';
-      harmOsc.frequency.value = 542.0;
-      const harmBp = ctx.createBiquadFilter();
-      harmBp.type = 'bandpass';
-      harmBp.frequency.value = 1120.0;
-      harmBp.Q.value = 3.6;
-      const harmGain = ctx.createGain();
-      harmGain.gain.value = 0.0;
-      harmOsc.connect(harmBp);
-      harmBp.connect(harmGain);
-      harmGain.connect(panner);
-      harmOsc.start();
-
-      this.spatialHumFilter = humFilter;
-      this.spatialHumGain = humGain;
-      this.spatialHarmonicOsc = harmOsc;
-      this.spatialHarmonicGain = harmGain;
 
       // 6. Procedural Horror Audio Modulator Voice Graph (Drone + FM Distorted Shriek)
       const hDroneFilter = ctx.createBiquadFilter();
@@ -408,10 +347,12 @@ export class TransformiumAudioSynth {
   }
 
   public setMuted(muted: boolean): void {
-    this.muted = muted;
-    if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.42, this.ctx.currentTime, 0.04);
+    if (muted) {
+      this.dispose();
+      return;
     }
+    this.muted = false;
+    this.unlock();
   }
 
   public setLabAudioMix(servoWhineGain: number, subBassGain: number): void {
@@ -488,7 +429,7 @@ export class TransformiumAudioSynth {
    * Per-frame 3D Spatial Audio synchronization:
    * - Updates Web Audio `AudioListener` 3D pose from the active Three.js camera
    * - Updates `PannerNode` 3D world coordinates to the mecha's live Center-of-Mass
-   * - Modulates proximity-based mechanical reactor/servo hum & triggers shift-clash transients
+   * - Tracks proximity for finite 3D effects only; no background bed.
    */
   public updateSpatialPose(
     dt: number,
@@ -578,31 +519,15 @@ export class TransformiumAudioSynth {
       }
     }
 
-    if (this.spatialHumGain && this.spatialHumFilter) {
-      const mixedHumGain = finiteOr(res.humGain * Math.max(0.25, this.subBassMix), 0.02);
-      const humHz = finiteOr(res.humFilterHz, 260);
-      this.spatialHumGain.gain.setTargetAtTime(mixedHumGain, now, 0.045);
-      this.spatialHumFilter.frequency.setTargetAtTime(humHz, now, 0.045);
-    }
-
-    if (this.spatialHarmonicGain && this.spatialHarmonicOsc) {
-      const harmAmp = finiteOr(res.actuatorHarmonicGain * Math.max(0.25, this.servoWhineMix), 0.01);
-      const harmHz = finiteOr(
-        520 + res.proximity01 * 185 + clamp01(combatActivity01) * 140,
-        560
-      );
-      this.spatialHarmonicGain.gain.setTargetAtTime(harmAmp, now, 0.045);
-      this.spatialHarmonicOsc.frequency.setTargetAtTime(harmHz, now, 0.045);
-    }
   }
 
   public getSpatialTelemetry(): SpatialAudioTelemetry {
     return {
       distanceM: Number(this.lastSpatialResult.distanceM.toFixed(3)),
       proximity01: Number(this.lastSpatialResult.proximity01.toFixed(3)),
-      humGain: Number(this.lastSpatialResult.humGain.toFixed(4)),
+      humGain: 0,
       humFilterHz: Math.round(this.lastSpatialResult.humFilterHz),
-      actuatorHarmonicGain: Number(this.lastSpatialResult.actuatorHarmonicGain.toFixed(4)),
+      actuatorHarmonicGain: 0,
       shiftClashCount: this.shiftClashCount,
       pannerReady: this.spatialPanner !== null,
     };
@@ -908,7 +833,7 @@ export class TransformiumAudioSynth {
     }
   }
 
-  public update(dt: number, elapsedSec: number, progress: number, roadSpeedMps?: number): void {
+  public update(dt: number, elapsedSec: number, progress: number, _roadSpeedMps?: number): void {
     if (!this.ctx || this.ctx.state !== 'running' || this.muted) {
       this.prevProgress = progress;
       return;
@@ -917,7 +842,7 @@ export class TransformiumAudioSynth {
     const now = this.ctx.currentTime;
     const p = clamp01(progress);
     const speed = Math.abs(p - this.prevProgress) / Math.max(0.004, dt);
-    const storm = Math.sin(Math.PI * p);
+    const storm = Math.sin(Math.PI * p) * clamp01(speed * 8);
     const nearBoost = 0.72 + 0.56 * this.lastSpatialResult.proximity01;
 
     if (this.subGain && this.subFilter) {
@@ -947,14 +872,6 @@ export class TransformiumAudioSynth {
         const mod = 1 + 0.06 * Math.sin(elapsedSec * (11 + i * 3.7) + p * 18);
         this.chimeOscs[i].frequency.setTargetAtTime(baseF[i] * mod, now, 0.03);
       }
-    }
-
-    if (this.roadGain) {
-      const cruise =
-        roadSpeedMps !== undefined
-          ? clamp01(roadSpeedMps / 18.0)
-          : 1 - clamp01((p - 0.04) / 0.18);
-      this.roadGain.gain.setTargetAtTime(cruise * 0.075, now, 0.06);
     }
 
     // Trigger mechanical lock-in clacks across Phase 1 (0.16), Phase 2 (0.52), and Phase 3 (0.94)
@@ -1201,9 +1118,25 @@ export class TransformiumAudioSynth {
   }
 
   public dispose(): void {
-    if (this.ctx) {
-      this.ctx.close().catch(() => {});
-      this.ctx = null;
+    this.muted = true;
+    const ctx = this.ctx;
+    this.ctx = null;
+    if (ctx && this.masterGain) {
+      const gain = this.masterGain.gain;
+      gain.cancelScheduledValues(ctx.currentTime);
+      gain.value = 0;
+      this.masterGain.disconnect();
     }
+    if (ctx) ctx.close().catch(() => {});
+    this.masterGain = this.subGain = this.chimeGain = this.servoGain = null;
+    this.subFilter = this.servoFilter = null;
+    this.servoOsc = null;
+    this.spatialPanner = this.noiseBuffer = null;
+    this.chimeOscs.length = 0;
+    this.horrorDroneOsc = this.horrorSubOsc = this.horrorShriekOsc = this.horrorFmModOsc = null;
+    this.horrorDroneFilter = this.horrorShriekFilter = null;
+    this.horrorDroneGain = this.horrorShriekGain = this.horrorFmDepthGain = null;
+    this.horrorShriekShaper = null;
+    this.horrorLastCharId = '';
   }
 }

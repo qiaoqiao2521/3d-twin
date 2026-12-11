@@ -103,7 +103,7 @@ export const DEFAULT_ENGINEERING_LAB_STATE: EngineeringLabState = {
   anomalyBehaviorMode: 'signature_default',
   anomalyBehaviorIntensity: 1.0,
 
-  horrorAudioEnabled: true,
+  horrorAudioEnabled: false,
   horrorAudioMode: 'character_auto',
   horrorAudioGain: 0.78,
   horrorAudioModDepth: 1.0,

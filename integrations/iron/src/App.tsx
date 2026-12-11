@@ -75,7 +75,8 @@ export default function App() {
   const [forgeRosterOpen, setForgeRosterOpen] = useState(false);
   const [forgeRosterHost, setForgeRosterHost] = useState<HTMLElement | null>(null);
   const visibleForgeRoster = forgeRosterOpen && !hudHidden && engineVersion === 'cybertron_forge_514';
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(true);
+  const mutedRef = useRef(true);
 
   // Shared Angle-Adjustable Heavy Ion Rail-Cannon State (Pitch [-25°..+45°], Yaw [-45°..+45°])
   const [cannonPitchDeg, setCannonPitchDeg] = useState<number>(CANNON_DEFAULT_PITCH_DEG);
@@ -203,6 +204,10 @@ export default function App() {
   const handleChangeEngineVersion = useCallback(
     (nextVer: AppEngineVersion) => {
       if (engineVersion === nextVer) return;
+      engineHandleRef.current?.setMuted(true);
+      forgeHandleRef.current?.setMuted(true);
+      mutedRef.current = true;
+      setMuted(true);
       setForgeRosterOpen(false);
       setEngineVersion(nextVer);
       if (nextVer === 'transformium_glb') {
@@ -218,12 +223,6 @@ export default function App() {
     [engineVersion]
   );
 
-  // Keep audio mute state synchronized across engine switches
-  useEffect(() => {
-    engineHandleRef.current?.setMuted(muted);
-    forgeHandleRef.current?.setMuted(muted);
-  }, [engineVersion, muted, ready]);
-
   const handleStatusPatch = useCallback((patch: ViewportStatusPatch) => {
     if (patch.loadingMessage !== undefined) setLoadingMessage(patch.loadingMessage);
     if (patch.errorMessage !== undefined) setErrorMessage(patch.errorMessage);
@@ -238,8 +237,14 @@ export default function App() {
   }, []);
 
   const handleToggleMute = useCallback(() => {
-    setMuted((prev) => !prev);
-  }, []);
+    const handle = engineVersion === 'transformium_glb' ? engineHandleRef.current : forgeHandleRef.current;
+    if (!handle) return;
+    const next = !mutedRef.current;
+    mutedRef.current = next;
+    // Enable within this gesture, never from a mount, an automatic effect, or a renderer callback.
+    handle.setMuted(next);
+    setMuted(next);
+  }, [engineVersion]);
 
   const handleToggleHudHidden = useCallback(() => {
     setHudHidden((prev) => !prev);

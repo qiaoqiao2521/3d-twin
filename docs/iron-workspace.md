@@ -34,3 +34,7 @@ IRON_TEST_URL=http://127.0.0.1:5319/ IRON_QA_DIR=.cache/iron-browser-proof node 
 Chrome 验证脚本从真实模型入口执行变形、独立部件检查、资源卸载、古生物与剖视，并返回既有工程入口。可通过 `CHROME_BIN` 选择 Chrome，不抓取或上传文件。
 
 如旧硬件预构建在系统 Python 3.14 上找不到固定的 CAD 轮子，请沿用已验证的 3.12 隔离环境，并通过 `HARDWARE_PYTHON=/path/to/python` 指定；不要放宽既有硬件版本锁。
+
+Forge 和 Transformium 默认没有声音；点「开启音效」才创建音频设备。闲置和停在变形中点时不会播放底噪，
+仅在动作时有音效；关闭或切换引擎会断开音频输出。Chrome 回归脚本为 `scripts/verify-iron-audio.mjs`，
+使用同一生产预览，可通过 `IRON_TEST_URL` 指定端口。测试不依赖浏览器的自动播放拦截。

@@ -417,11 +417,13 @@ export function DirectorHud({
               <button
                 type="button"
                 onClick={onToggleMute}
+                aria-pressed={!muted}
                 aria-label={muted ? '开启合成音效 (M)' : '静音合成音效 (M)'}
                 title="切换纯代码电磁音效 (M)"
                 className="rounded bg-slate-900 hover:bg-slate-800 border border-slate-700/70 p-1.5 text-slate-300 hover:text-white transition-colors"
               >
                 {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                <span className="ml-1">{muted ? "开启音效" : "音效已开"}</span>
               </button>
               <button
                 type="button"
