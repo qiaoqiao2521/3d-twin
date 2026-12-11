@@ -6640,6 +6640,7 @@ export function CybertronForgeViewport({
     container.dataset.anomalyBehavior = labStateRef.current.anomalyBehaviorMode;
 
     let lastJumpMinWorldY = 0.0;
+    let optimusMorphGrounding: { rawFloorY: number; liftY: number; floorY: number } | null = null;
     let maxObservedJumpApex = 0.0;
     let maxObservedSlamApex = 0.0;
     let renderedFrameCount = 0;
@@ -6750,6 +6751,7 @@ export function CybertronForgeViewport({
             peakStressMpa: Math.round(liveT.peakStressMpa),
           },
           jumpMinWorldY: Number(lastJumpMinWorldY.toFixed(3)),
+          optimusMorphGrounding,
           maxObservedJumpApex: Number(maxObservedJumpApex.toFixed(3)),
           maxObservedSlamApex: Number(maxObservedSlamApex.toFixed(3)),
           hitstopActive: hitstopTimer > 0.001,
@@ -10388,6 +10390,23 @@ export function CybertronForgeViewport({
         dt: Math.max(0.004, dt),
         jetSkatePitchRad: roadCouplingOut.jetSkatePitchRad,
       });
+
+      // The endpoint pad solver is inactive during a partial Optimus fold.
+      // Keep the *current* solid geometry above the road without altering any
+      // per-part transform, endpoint motion, or airborne/underwater mode.
+      optimusMorphGrounding = null;
+      if (nativeOp && progress > 0 && progress < 1 &&
+          !introActive && !showcaseActive &&
+          !stratosphereBiome.isActive() && !abyssalBiome.isActive()) {
+        const rawFloorY = forgeRig.readConservedPartFloor();
+        if (Number.isFinite(rawFloorY)) {
+          const liftY = Math.max(0, roadMesh.position.y + .006 - rawFloorY);
+          flipPivotGroup.position.y += liftY;
+          extraHoverLiftY += liftY;
+          signatureLift = extraHoverLiftY;
+          optimusMorphGrounding = { rawFloorY, liftY, floorY: rawFloorY + liftY };
+        }
+      }
 
       if(nativeCrab&&abyssalBiome.isActive()&&!introActive&&!showcaseActive){
         // Real soles carry native actions; mid-fold uses the lowest connected part until the new soles arrive.

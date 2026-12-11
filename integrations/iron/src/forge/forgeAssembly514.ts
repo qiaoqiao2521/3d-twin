@@ -3656,6 +3656,7 @@ export interface CybertronForgeRig {
   raycastPart: (raycaster: THREE.Raycaster) => ForgeRaycastHitInfo | null;
   setHoveredPart: (globalPartId: number | null) => void;
   /** Source blueprint ID, not the instance position inside a rendering batch. */
+  readConservedPartFloor: () => number;
   readInspectionPart: (globalPartId: number, matrix: THREE.Matrix4) => {
     name: string; geometry: THREE.BufferGeometry; material: THREE.Material | THREE.Material[];
   } | null;
@@ -6889,6 +6890,35 @@ export function createCybertronForge514Rig(
     return { parts: parts.sort((a,b)=>a.id-b.id), geometry, dispose };
   };
 
+  // Query the actual low point of the staged solid meshes, not the clamped HUD
+  // bounds. Analytic AABB support prunes instances before the exact vertex scan.
+  const floorMatrix = new THREE.Matrix4();
+  const readConservedPartFloor = () => {
+    root.updateWorldMatrix(true, true);
+    let lowest = Infinity;
+    for (const { mesh, parts } of batches) {
+      const geometry = mesh.geometry;
+      if (!geometry.boundingBox) geometry.computeBoundingBox();
+      const box = geometry.boundingBox;
+      const positions = geometry.getAttribute('position');
+      if (!box || !positions) continue;
+      for (let i = 0; i < parts.length; i++) {
+        mesh.getMatrixAt(i, floorMatrix);
+        floorMatrix.premultiply(mesh.matrixWorld);
+        const e = floorMatrix.elements;
+        const bound = e[13] + e[1] * (e[1] >= 0 ? box.min.x : box.max.x)
+          + e[5] * (e[5] >= 0 ? box.min.y : box.max.y)
+          + e[9] * (e[9] >= 0 ? box.min.z : box.max.z);
+        if (bound >= lowest) continue;
+        for (let j = 0; j < positions.count; j++) {
+          const y = e[13] + e[1] * positions.getX(j) + e[5] * positions.getY(j) + e[9] * positions.getZ(j);
+          if (y < lowest) lowest = y;
+        }
+      }
+    }
+    return lowest;
+  };
+
   const auditConservation = () => {
     let totalParts = 0;
     let visibleParts = 0;
@@ -6938,6 +6968,7 @@ export function createCybertronForge514Rig(
     setMaterialOptics,
     raycastPart,
     setHoveredPart,
+    readConservedPartFloor,
     readInspectionPart: (globalPartId, matrix) => {
       const entry = inspectionParts.get(globalPartId);
       if (!entry) return null;
