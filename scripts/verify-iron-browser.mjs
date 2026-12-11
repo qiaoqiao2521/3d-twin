@@ -65,6 +65,7 @@ try {
  await page.getByRole('button',{name:'古生物外观',exact:true}).click();
  await expectNative('paleo');
  await page.getByTestId('paleo-review').locator('canvas').first().waitFor();
+ await page.getByRole('status').filter({hasText:/^精细复原$/}).waitFor();
  await shot('04-paleo');
  notes.push({paleo:await page.getByTestId('paleo-review').locator('canvas').count()});
 
@@ -77,6 +78,18 @@ try {
  assert.equal(await page.locator('body[data-engine-mode]').count(),0);
  assert.deepEqual(failed,[],JSON.stringify(failed));
  assert.deepEqual(outside,[],JSON.stringify(outside));
+ // Verify the original alternative engine is constrained inside the host panel.
+ await page.goto(new URL('?mode=iron&engine=transformium_glb&autostart=1',base).href);
+ await expectNative('forge');
+ await page.locator('[data-testid="transformium-canvas-root"][data-state="ready"] canvas').waitFor();
+ const hud=await page.getByTestId('iron-transformium-hud').boundingBox();
+ const nav=await page.getByRole('navigation',{name:'iron 分区'}).boundingBox();
+ assert(hud&&nav&&hud.y>=nav.y+nav.height-1,'Transformium must leave the host tabs unobstructed');
+ const decoder=await page.request.get(new URL('iron/draco/gltf/draco_decoder.wasm',base).href);
+ assert.equal(decoder.status(),200);
+ assert.equal(decoder.headers()['content-type'],'application/wasm');
+ notes.push({transformium:'ready, scoped inside host; local Draco decoder'});
+ await shot('07-transformium-pipeline');
  checkIron=false;
  await page.getByRole('button',{name:'现实工程',exact:true}).click();
  await page.getByTestId('hangar-viewport').waitFor();

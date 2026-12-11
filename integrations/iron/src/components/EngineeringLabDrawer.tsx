@@ -367,7 +367,7 @@ export function EngineeringLabDrawer({
   return (
     <aside
       aria-label="工程实验舱控制抽屉"
-      className="pointer-events-auto fixed right-4 top-[146px] bottom-[174px] z-30 w-[330px] rounded-lg bg-[#060b14]/96 border border-slate-700/85 shadow-2xl flex flex-col overflow-hidden text-slate-200"
+      className="pointer-events-auto absolute right-4 top-10 bottom-10 z-30 w-[calc(100%-2rem)] max-w-[330px] md:top-[110px] md:bottom-[128px] rounded-lg bg-[#060b14]/96 border border-slate-700/85 shadow-2xl flex flex-col overflow-hidden text-slate-200"
     >
       {/* Drawer Header */}
       <div className="flex items-center justify-between px-3 py-2 bg-[#040811] border-b border-slate-800 shrink-0">

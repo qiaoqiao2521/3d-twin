@@ -170,7 +170,7 @@ export function DirectorHud({
 
   if (hudHidden) {
     return (
-      <div className="pointer-events-none fixed inset-0 z-20 flex items-end justify-end p-4">
+      <div data-testid="iron-transformium-hud" className="pointer-events-none absolute inset-0 z-20 flex items-end justify-end p-4">
         <button
           type="button"
           onClick={onToggleHudHidden}
@@ -183,7 +183,7 @@ export function DirectorHud({
   }
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-4 md:p-5">
+    <div data-testid="iron-transformium-hud" className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-4 md:p-5">
       {/* Hidden native file inputs for local .glb hot-swapping */}
       <input
         ref={fileInputARef}
