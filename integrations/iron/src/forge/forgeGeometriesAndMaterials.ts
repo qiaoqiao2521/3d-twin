@@ -18,6 +18,11 @@ import * as THREE from 'three';
 import {createRaptorGeometries} from './velociraptorBody';
 import {createBrachiosaurusBodyGeometries} from './brachiosaurusBody';
 import { createSkyDragonBodyGeometries } from './skyDragonBody';
+import { createFuturistCheetahGeometries } from './futuristCheetahSculpt';
+import { createFuturistBeeGeometries } from './futuristBumblebeeSculpt';
+import { createFuturistBaihuGeometries } from './futuristBaihuSculpt';
+import { createFuturistSuperionGeometries } from './futuristSuperionSculpt';
+import { createFuturistRaptorGeometries } from './futuristVelociraptorSculpt';
 import { createGrimlockRoleGeometry } from './grimlockRoleGeometry';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -26,7 +31,7 @@ import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeom
 // instance transforms keep the same positive scale floor as the other parts.
 export const SCULPTED_FACE_UNIT = 0.08;
 
-export interface ForgeGeometryKit extends ReturnType<typeof createStegoGeometries>, ReturnType<typeof createMedusaGeometries>, ReturnType<typeof createCrabRoleMeshes>, ReturnType<typeof createOctopusMeshes>, ReturnType<typeof createZhuGeometries>, ReturnType<typeof createPteraGeometries>, ReturnType<typeof createAlloGeometries>, ReturnType<typeof createGrimlockRoleGeometry>, ReturnType<typeof createSkyDragonBodyGeometries>, ReturnType<typeof createBrachiosaurusBodyGeometries>, ReturnType<typeof createRaptorGeometries>, ReturnType<typeof createSpinoGeometries>, ReturnType<typeof createAnkyloGeometries>, ReturnType<typeof createParasaurGeometries>, ReturnType<typeof createDiloGeometries> {
+export interface ForgeGeometryKit extends ReturnType<typeof createStegoGeometries>, ReturnType<typeof createMedusaGeometries>, ReturnType<typeof createCrabRoleMeshes>, ReturnType<typeof createOctopusMeshes>, ReturnType<typeof createZhuGeometries>, ReturnType<typeof createPteraGeometries>, ReturnType<typeof createAlloGeometries>, ReturnType<typeof createGrimlockRoleGeometry>, ReturnType<typeof createSkyDragonBodyGeometries>, ReturnType<typeof createFuturistCheetahGeometries>, ReturnType<typeof createFuturistBeeGeometries>, ReturnType<typeof createFuturistBaihuGeometries>, ReturnType<typeof createFuturistSuperionGeometries>, ReturnType<typeof createFuturistRaptorGeometries>, ReturnType<typeof createBrachiosaurusBodyGeometries>, ReturnType<typeof createRaptorGeometries>, ReturnType<typeof createSpinoGeometries>, ReturnType<typeof createAnkyloGeometries>, ReturnType<typeof createParasaurGeometries>, ReturnType<typeof createDiloGeometries> {
   armorPlateWide: THREE.BufferGeometry;
   armorPlateTapered: THREE.BufferGeometry;
   armorPlateFender: THREE.BufferGeometry;
@@ -96,6 +101,7 @@ type SurfaceShaderMode =
   | 'orca_tuxedo_wet'
   | 'insect_iridescent_chitin'
   | 'insect_gossamer_wing'
+  | 'futurist_sculpture'
   | 'emissive_channel';
 
 export const FORGE_GLOBAL_SHADER_UNIFORMS = {
@@ -401,7 +407,7 @@ vec3 fgSampleFeaColormap(float t, float mapId) {
               float bevel = smoothstep(.12,.28,1.-max(n.x,max(n.y,n.z)));
               float chips = smoothstep(.56,.88,sin(vFgLocalPos.x*73.+vFgLocalPos.z*43.));
               diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.48,.51,.54),bevel*chips*uEdgeWear);` : ''
-              : mode !== 'emissive_channel'
+              : mode !== 'emissive_channel' && mode !== 'futurist_sculpture'
               ? `
           {
             // Procedural Hard-Surface Edge Chamfer Catchlight & Adjustable Titanium Edge Wear (0..100%)
@@ -810,7 +816,14 @@ export type ForgeMaterialKey =
   | 'opticCyan'
   | 'crimsonOptic'
   | 'energonOrange'
-  | 'headlightWarm';
+  | 'headlightWarm'
+  | 'futuristLiquidChrome'
+  | 'futuristBrushedTitanium'
+  | 'futuristSonicBrass'
+  | 'futuristObsidianChrome'
+  | 'futuristAeroCobalt'
+  | 'futuristPlatinumWhite'
+  | 'futuristVerdigrisBronze';
 
 export interface ForgeMaterialLibrary {
   base: Record<ForgeMaterialKey, THREE.MeshPhysicalMaterial>;
@@ -927,6 +940,13 @@ export function createForgeMaterialLibrary(
     crimsonOptic: 'emissive_channel',
     energonOrange: 'emissive_channel',
     headlightWarm: 'emissive_channel',
+    futuristLiquidChrome: 'futurist_sculpture',
+    futuristBrushedTitanium: 'futurist_sculpture',
+    futuristSonicBrass: 'futurist_sculpture',
+    futuristObsidianChrome: 'futurist_sculpture',
+    futuristAeroCobalt: 'futurist_sculpture',
+    futuristPlatinumWhite: 'futurist_sculpture',
+    futuristVerdigrisBronze: 'futurist_sculpture',
   };
 
   const defaultClearcoats: Partial<Record<ForgeMaterialKey, number>> = {};
@@ -936,11 +956,13 @@ export function createForgeMaterialLibrary(
     opts: THREE.MeshPhysicalMaterialParameters
   ): THREE.MeshPhysicalMaterial => {
     defaultClearcoats[key] = opts.clearcoat ?? 0;
-    const finalOpts: THREE.MeshPhysicalMaterialParameters = isSoftwareGl
-      ? { ...opts, clearcoat: 0, iridescence: 0 }
-      : { ...opts, side: opts.side ?? THREE.DoubleSide };
+    const mode = shaderModes[key] ?? 'standard_rolloff';
+    const finalOpts: THREE.MeshPhysicalMaterialParameters =
+      isSoftwareGl && mode !== 'futurist_sculpture'
+        ? { ...opts, clearcoat: 0, iridescence: 0 }
+        : { ...opts, side: opts.side ?? THREE.DoubleSide };
     const m = new THREE.MeshPhysicalMaterial(finalOpts);
-    applyForgeSurfaceShader(m, key, shaderModes[key] ?? 'standard_rolloff', 0.0);
+    applyForgeSurfaceShader(m, key, mode, 0.0);
     return m;
   };
 
@@ -1474,6 +1496,74 @@ export function createForgeMaterialLibrary(
       emissiveIntensity: 1.14,
       metalness: 0.18,
       roughness: 0.15,
+    }),
+    // Museum-grade Italian Futurist sculpture PBR metals (ZERO neon emissive, pure studio reflection!)
+    futuristLiquidChrome: mk('futuristLiquidChrome', {
+      color: new THREE.Color(0xdce2e8),
+      metalness: 0.98,
+      roughness: 0.08,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+      envMapIntensity: 1.65,
+      side: THREE.DoubleSide,
+    }),
+    futuristBrushedTitanium: mk('futuristBrushedTitanium', {
+      color: new THREE.Color(0x4b515a),
+      metalness: 0.90,
+      roughness: 0.24,
+      normalMap: brushed,
+      normalScale: new THREE.Vector2(0.10, 0.10),
+      envMapIntensity: 1.45,
+      side: THREE.DoubleSide,
+    }),
+    futuristSonicBrass: mk('futuristSonicBrass', {
+      color: new THREE.Color(0xc9a556),
+      metalness: 0.94,
+      roughness: 0.16,
+      clearcoat: 0.65,
+      clearcoatRoughness: 0.14,
+      normalMap: brushed,
+      normalScale: new THREE.Vector2(0.06, 0.06),
+      envMapIntensity: 1.55,
+      side: THREE.DoubleSide,
+    }),
+    futuristObsidianChrome: mk('futuristObsidianChrome', {
+      color: new THREE.Color(0x1b1e24),
+      metalness: 0.96,
+      roughness: 0.14,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.10,
+      envMapIntensity: 1.50,
+      side: THREE.DoubleSide,
+    }),
+    futuristAeroCobalt: mk('futuristAeroCobalt', {
+      color: new THREE.Color(0x2c4257),
+      metalness: 0.92,
+      roughness: 0.18,
+      clearcoat: 0.70,
+      clearcoatRoughness: 0.14,
+      envMapIntensity: 1.50,
+      side: THREE.DoubleSide,
+    }),
+    futuristPlatinumWhite: mk('futuristPlatinumWhite', {
+      color: new THREE.Color(0xebeff4),
+      metalness: 0.95,
+      roughness: 0.11,
+      clearcoat: 0.95,
+      clearcoatRoughness: 0.08,
+      envMapIntensity: 1.60,
+      side: THREE.DoubleSide,
+    }),
+    futuristVerdigrisBronze: mk('futuristVerdigrisBronze', {
+      color: new THREE.Color(0x3b4d47),
+      metalness: 0.91,
+      roughness: 0.19,
+      clearcoat: 0.65,
+      clearcoatRoughness: 0.14,
+      normalMap: brushed,
+      normalScale: new THREE.Vector2(0.08, 0.08),
+      envMapIntensity: 1.48,
+      side: THREE.DoubleSide,
     }),
   };
 
@@ -2290,6 +2380,16 @@ export function createForgeGeometryKit(): ForgeGeometryKit {
 
   const skyDragon = createSkyDragonBodyGeometries();
   for (const geometry of Object.values(skyDragon)) reg(geometry);
+  const futuristCheetah = createFuturistCheetahGeometries();
+  for (const geometry of Object.values(futuristCheetah)) reg(geometry);
+  const futuristBee = createFuturistBeeGeometries();
+  for (const geometry of Object.values(futuristBee)) reg(geometry);
+  const futuristBaihu = createFuturistBaihuGeometries();
+  for (const geometry of Object.values(futuristBaihu)) reg(geometry);
+  const futuristSuperion = createFuturistSuperionGeometries();
+  for (const geometry of Object.values(futuristSuperion)) reg(geometry);
+  const futuristRaptor = createFuturistRaptorGeometries();
+  for (const geometry of Object.values(futuristRaptor)) reg(geometry);
   const brachio=createBrachiosaurusBodyGeometries();
   for(const g of Object.values(brachio))reg(g);
   const raptor=createRaptorGeometries();
@@ -2322,6 +2422,11 @@ export function createForgeGeometryKit(): ForgeGeometryKit {
     ...ankylo,
     ...brachio,
     ...skyDragon,
+    ...futuristCheetah,
+    ...futuristBee,
+    ...futuristBaihu,
+    ...futuristSuperion,
+    ...futuristRaptor,
     ...grimlock,
     armorPlateWide,
     armorPlateTapered,

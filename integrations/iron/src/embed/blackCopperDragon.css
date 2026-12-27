@@ -1,0 +1,90 @@
+.bcd-view {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #050a10;
+  overflow: hidden;
+}
+.bcd-stage {
+  position: absolute;
+  inset: 0;
+}
+.bcd-stage canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+.bcd-status,
+.bcd-error {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  color: #cbd5e1;
+  font-size: 14px;
+  pointer-events: none;
+  background: rgba(5, 10, 16, 0.55);
+}
+.bcd-error {
+  color: #fca5a5;
+}
+.bcd-controls {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 8px;
+  background: rgba(7, 14, 22, 0.78);
+  backdrop-filter: blur(8px);
+  color: #e2e8f0;
+  font-size: 12px;
+}
+.bcd-title {
+  display: flex;
+  flex-direction: column;
+  margin-right: auto;
+  min-width: 180px;
+}
+.bcd-title small {
+  color: #94a3b8;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+.bcd-title strong {
+  color: #f8fafc;
+  font-size: 13px;
+}
+.bcd-btn-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bcd-controls button {
+  appearance: none;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 25, 36, 0.85);
+  color: #e2e8f0;
+  padding: 5px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.bcd-controls button:hover:not(:disabled) {
+  border-color: #f59e0b;
+  color: #fef3c7;
+}
+.bcd-controls button[aria-pressed='true'] {
+  border-color: rgba(245, 158, 11, 0.8);
+  background: rgba(245, 158, 11, 0.16);
+  color: #fde68a;
+}
+.bcd-controls button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

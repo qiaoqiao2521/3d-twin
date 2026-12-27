@@ -337,7 +337,43 @@ function resolvePlayableCombatMechId(actorId: string): PlayerMechId {
   return 'unitree_g1';
 }
 
+const G1Exhibit = React.lazy(() => import('../atrium/G1Exhibit'));
+
+function isG1View() {
+  if(typeof window === 'undefined') return false;
+  const query = new URLSearchParams(window.location.search);
+  return query.get('exhibit') === 'g1' && (!query.has('robot') || query.get('robot') === 'unitree_g1') &&
+    (!query.has('engineeringTab') || query.get('engineeringTab') === 'hangar_3d');
+}
+
+/** One mounted renderer. Other workspaces, engineering materials, and the
+ * native Iron router don't need the presentation runtime or its assets. */
 export default function TwinWorkbench({ initialMode = 'cad_hub' }: { initialMode?: EngineeringMode }) {
+  const [present, setPresent] = useState(isG1View);
+  useEffect(() => {
+    const read = () => setPresent(isG1View());
+    window.addEventListener('popstate', read);
+    return () => window.removeEventListener('popstate', read);
+  }, []);
+  function showG1(enabled: boolean) {
+    const next = new URL(window.location.href);
+    next.searchParams.set('robot', 'unitree_g1');
+    next.searchParams.set('engineeringTab', 'hangar_3d');
+    if (enabled) next.searchParams.set('exhibit', 'g1');
+    else next.searchParams.delete('exhibit');
+    window.history.pushState(null, '', next.pathname + next.search + next.hash);
+    setPresent(enabled);
+  }
+  if (initialMode === 'cad_hub' && present) {
+    const pack = ROBOT_PACKS.find(item => item.id === 'unitree_g1')!;
+    return <React.Suspense fallback={<p role="status">正在打开宇树 G1…</p>}>
+      <G1Exhibit url={pack.glbUrl} onExit={() => showG1(false)} />
+    </React.Suspense>;
+  }
+  return <EngineeringWorkbench initialMode={initialMode} openG1={() => showG1(true)} />;
+}
+
+function EngineeringWorkbench({initialMode, openG1}: {initialMode: EngineeringMode; openG1: () => void}) {
   const [appMode, setAppMode] = useState<EngineeringMode>(initialMode);
   const [combatAutostart] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -4220,9 +4256,15 @@ export default function TwinWorkbench({ initialMode = 'cad_hub' }: { initialMode
           </button>
         </nav>
 
-        <span className="text-[11px] text-slate-400" title="这里显示公开模型与离线运动预览，未连接实体设备">
-          参考模型 · 离线预览
-        </span>
+        {activeTab === 'hangar_3d' && selectedPack.id === 'unitree_g1' ? (
+          <button type="button" onClick={openG1} className="min-h-10 rounded-lg border border-cyan-300/40 bg-cyan-100 px-3 py-2 text-xs font-medium text-slate-950 hover:bg-white">
+            G1 精细展示
+          </button>
+        ) : (
+          <span className="text-[11px] text-slate-400" title="这里显示公开模型与离线运动预览，未连接实体设备">
+            参考模型 · 离线预览
+          </span>
+        )}
       </header>
 
       {/* Main Content Area */}

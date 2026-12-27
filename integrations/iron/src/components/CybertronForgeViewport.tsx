@@ -364,10 +364,13 @@ export interface ForgeTelemetryRefs {
   gearPlanetSvgEl?: SVGGElement | null;
 }
 
+export type InspectRenderMode = 'normal' | 'clay' | 'silhouette';
+
 export interface CybertronForgeHandle {
   selectInspectionPart: (sourcePartId: number | null) => void;
   isolateInspectionPart: (sourcePartId: number) => void;
   resetInspection: () => void;
+  setInspectRenderMode: (mode: InspectRenderMode) => void;
   getInspectionState: () => {
     characterId: CybertronCharacterId; progress: number; cameraPreset: ForgeCameraPreset;
     selectedPartId: number | null; isolatedPartId: number | null;
@@ -4643,10 +4646,69 @@ export function CybertronForgeViewport({
       container.dataset.character = forgeRig.getCharacter();
     };
 
+    let inspectRenderMode: InspectRenderMode = 'normal';
+    const inspectClayMat = new THREE.MeshStandardMaterial({
+      color: 0x4b5360,
+      roughness: 0.84,
+      metalness: 0.06,
+      envMapIntensity: 0.28,
+    });
+    const inspectSilMat = new THREE.MeshBasicMaterial({ color: 0x0b0e14 });
+    const inspectClayBg = new THREE.Color('#1b2029');
+    const inspectSilBg = new THREE.Color('#e5e7eb');
+    const renderActiveFrame = () => {
+      if (inspectRenderMode === 'normal') {
+        if (composer) composer.render();
+        else renderer.render(scene, camera);
+        return;
+      }
+      const keep = new Set<THREE.Object3D>();
+      let cur: THREE.Object3D | null = forgeRig.root;
+      while (cur && cur !== scene) {
+        keep.add(cur);
+        cur = cur.parent;
+      }
+      const savedVis: [THREE.Object3D, boolean][] = [];
+      const hideSiblings = (node: THREE.Object3D) => {
+        for (const child of node.children) {
+          if (child === forgeRig.root) continue;
+          if (keep.has(child)) {
+            hideSiblings(child);
+            continue;
+          }
+          if ((child as THREE.Light).isLight) continue;
+          savedVis.push([child, child.visible]);
+          child.visible = false;
+        }
+      };
+      hideSiblings(scene);
+      const prevBg = scene.background;
+      const prevFog = scene.fog;
+      const prevOv = scene.overrideMaterial;
+      const prevBgInt = scene.backgroundIntensity;
+      scene.background = inspectRenderMode === 'clay' ? inspectClayBg : inspectSilBg;
+      scene.backgroundIntensity = 1.0;
+      scene.fog = null;
+      scene.overrideMaterial = inspectRenderMode === 'clay' ? inspectClayMat : inspectSilMat;
+      try {
+        renderer.render(scene, camera);
+      } finally {
+        scene.overrideMaterial = prevOv;
+        scene.fog = prevFog;
+        scene.background = prevBg;
+        scene.backgroundIntensity = prevBgInt;
+        for (const [obj, vis] of savedVis) obj.visible = vis;
+      }
+    };
+
     forgeHandleRef.current = {
       selectInspectionPart: (id) => partInspector.select(id),
       isolateInspectionPart: (id) => partInspector.isolate(id),
       resetInspection: () => partInspector.reset(),
+      setInspectRenderMode: (mode) => {
+        inspectRenderMode = mode;
+        container.dataset.inspectMode = mode;
+      },
       getInspectionState: () => ({
         characterId: forgeRig.getCharacter(), progress, cameraPreset, ...partInspector.snapshot(),
       }),
@@ -4819,8 +4881,7 @@ export function CybertronForgeViewport({
         if (!isSoftwareGl) {
           renderedCharacterId = forgeRig.getCharacter();
           renderedFrameCount++;
-          if (composer) composer.render();
-          else renderer.render(scene, camera);
+          renderActiveFrame();
         }
       },
       setCharacter: (charId: CybertronCharacterId) => {
@@ -5029,8 +5090,7 @@ export function CybertronForgeViewport({
         if (!isSoftwareGl) {
           renderedCharacterId = forgeRig.getCharacter();
           renderedFrameCount++;
-          if (composer) composer.render();
-          else renderer.render(scene, camera);
+          renderActiveFrame();
         }
       },
       setCannonAim: (pitchDeg: number, yawDeg: number) => {
@@ -6598,8 +6658,7 @@ export function CybertronForgeViewport({
           cannonYawDeg: cannonYawRef.current,
         });
         if (!isSoftwareGl) {
-          if (composer) composer.render();
-          else renderer.render(scene, camera);
+          renderActiveFrame();
         }
       },
       getAnomalyBehaviorMode: () => forgeRig.getAnomalyBehaviorMode(),
@@ -6871,11 +6930,7 @@ export function CybertronForgeViewport({
       composer?.setSize(w, h);
       refreshLiveHudMargins();
       partInspector.update();
-      if (composer) {
-        composer.render();
-      } else {
-        renderer.render(scene, camera);
-      }
+      renderActiveFrame();
     };
     window.addEventListener('resize', onResize);
     // The roster changes the allocated stage without necessarily resizing the window.
@@ -13429,11 +13484,7 @@ export function CybertronForgeViewport({
         if (paleoActive) hideProbeTooltip();
       }
       partInspector.update();
-      if (composer) {
-        composer.render();
-      } else {
-        renderer.render(scene, camera);
-      }
+      renderActiveFrame();
       renderedFrameCount++;
       renderedCharacterId = forgeRig.getCharacter();
 
@@ -13480,11 +13531,7 @@ export function CybertronForgeViewport({
       renderer.domElement.clientHeight || height,
       labOpenRef.current
     );
-    if (composer) {
-      composer.render();
-    } else {
-      renderer.render(scene, camera);
-    }
+    renderActiveFrame();
 
     rafId = requestAnimationFrame(tick);
     onReadyRef.current?.(forgeHandleRef.current);
@@ -13492,6 +13539,8 @@ export function CybertronForgeViewport({
     return () => {
       forgeHandleRef.current = null;
       if (auditWindow.__CYBERTRON_FORGE_AUDIT__ === ownedAudit) delete auditWindow.__CYBERTRON_FORGE_AUDIT__;
+      inspectClayMat.dispose();
+      inspectSilMat.dispose();
       partInspector.dispose();
       paleoAppearanceController.dispose();
       disposed = true;

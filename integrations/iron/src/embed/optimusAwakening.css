@@ -1,0 +1,9 @@
+.awakening-view{position:relative;display:grid;place-items:center;width:100%;height:100%;min-height:0;overflow:hidden;background:#03070a;color:#d2dce3;font-family:system-ui,sans-serif}
+.awakening-stage{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden}
+.awakening-stage canvas{display:block;max-width:100%;max-height:100%;width:auto;height:auto;aspect-ratio:16/9;object-fit:contain}
+.awakening-controls{position:absolute;inset:auto max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));display:flex;gap:12px;align-items:center;justify-content:center;padding:10px 14px;margin-inline:auto;max-width:850px;border-top:1px solid #66809f66;background:#080f15e8;backdrop-filter:blur(12px)}
+.awakening-title{min-width:132px;display:grid;gap:1px}.awakening-title small{color:#94aab9;font:10px ui-monospace,monospace;letter-spacing:.1em}.awakening-title strong{font-weight:550;letter-spacing:.06em}
+.awakening-controls button{appearance:none;border:1px solid #4a6378;background:#101921;min-height:36px;padding:4px 10px;color:#e6eff7;white-space:nowrap}.awakening-controls button:hover{border-color:#ebb361;color:#fff5e6}.awakening-controls button:focus-visible,.awakening-controls input:focus-visible{outline:2px solid #ffc478}
+.awakening-controls label{display:grid;gap:1px;flex:1;min-width:90px;font-size:11px;color:#b7c8d5}.awakening-controls input{width:100%;accent-color:#ffb65a}
+.awakening-clean,.awakening-clean .awakening-stage{position:fixed;inset:0;z-index:10001}.awakening-error{z-index:2;color:#ffcca6;background:#0b131f;padding:12px}
+@media(max-width:650px){.awakening-controls{flex-wrap:wrap;justify-content:flex-start;gap:8px}.awakening-controls input{min-width:120px}.awakening-title{flex-basis:100%}.awakening-controls{background:#080f15f5}}

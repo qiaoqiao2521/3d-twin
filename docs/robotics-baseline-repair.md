@@ -102,7 +102,7 @@ CPU 验证检查名称与父子关系、非空解码几何、关节限位数值�
 
 ## 历史转换脚本与可维护性
 
-三个旧转换入口 `compile_batch_robotics_glbs.mjs`、`compile_real_cad_glbs.mjs`、`rebuild_missing_and_index_glbs.mjs` 不再依赖原作者机器上的 `/home/...` 或 `/tmp/repos/...`。原始 checkout 通过 `ROBOTICS_SOURCE_ROOT` 指定，默认使用本项目 `.cache/robotics-upstream/`；目录内需要按脚本声明的仓库名保留完整模型与依赖网格。
+三个旧转换入口 `compile_batch_robotics_glbs.mjs`、`compile_real_cad_glbs.mjs`、`rebuild_missing_and_index_glbs.mjs` 不再依赖原作者机器上的个人绝对目录或 `/tmp/repos/...`。原始 checkout 通过 `ROBOTICS_SOURCE_ROOT` 指定，默认使用本项目 `.cache/robotics-upstream/`；目录内需要按脚本声明的仓库名保留完整模型与依赖网格。
 
 缺少必要原件时立即报错，不跳过丢失视觉件，也不生成通用链来补齐。本轮只验证了这些历史转换脚本的语法与路径约束，未重跑整套转换，既有 GLB 保持不变。历史转换使用的全部上游版本仍需要另行固定，不能将这一入口标为完整、版本闭合的原件重建流水线。
 

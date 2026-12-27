@@ -5,10 +5,12 @@ import '../../integrations/iron/src/index.css';
 const Forge = lazy(()=>import('../../integrations/iron/src/App'));
 const Inspection = lazy(()=>import('../../integrations/iron/src/embed/NativeInspection'));
 const Paleo = lazy(()=>import('../../integrations/iron/src/paleo/PaleoReview'));
+const Awakening = lazy(()=>import('../../integrations/iron/src/embed/OptimusAwakening'));
+const Dragon = lazy(()=>import('../../integrations/iron/src/embed/BlackCopperDragonView'));
 const Cutaway = lazy(()=>import('../../integrations/iron/src/review/GrimlockCutaway'));
 
 const ROUTES = [
-  ['forge','Forge 角色与变形'],['inspect','装配检查'],['paleo','古生物外观'],['cutaway','钢锁剖视']
+  ['forge','Forge 角色与变形'],['dragon','黑铜银鬃龙 · 万壑风生'],['awakening','擎天柱 · 觉醒镜头'],['inspect','装配检查'],['paleo','古生物外观'],['cutaway','钢锁剖视']
 ] as const;
 
 class IronViewBoundary extends Component<{children:ReactNode},{error:boolean}> {
@@ -33,7 +35,7 @@ export default function IronWorkspace({route,navigate}:{route:IronRoute;navigate
     <div className="relative min-h-0 flex-1 overflow-hidden">
       <IronViewBoundary key={current}>
         <Suspense fallback={<p role="status" className="grid h-full place-content-center text-sm text-slate-300">正在打开虚拟角色…</p>}>
-          {current==='inspect'?<Inspection/>:current==='paleo'?<Paleo/>:current==='cutaway'?<Cutaway/>:<Forge/>}
+          {current==='dragon'?<Dragon/>:current==='awakening'?<Awakening/>:current==='inspect'?<Inspection/>:current==='paleo'?<Paleo/>:current==='cutaway'?<Cutaway/>:<Forge/>}
         </Suspense>
       </IronViewBoundary>
     </div>

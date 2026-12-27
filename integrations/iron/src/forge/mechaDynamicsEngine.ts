@@ -23,6 +23,8 @@ import {
   type PartKinematicsSpec,
   type SignatureGroupId,
 } from './forgeKinematics';
+import { SKY_SOVEREIGN_PIVOTS, skyDragonPartRole } from './skyDragonBody';
+import { FUTURIST_BEE_PIVOTS } from './futuristBumblebeeSculpt';
 
 export type PartLimbBinding = PartKinematicsSpec['limbBinding'];
 
@@ -247,21 +249,21 @@ export const FLAGSHIP_ANATOMICAL_RIGS: Record<FlagshipCharacterId, CharacterAnat
     allowSubmergedY: false,
   },
   bumblebee: {
-    pelvisPivot: [0, 2.48, 0.0],
-    waistPivot: [0, 3.05, 0.04],
-    neckPivot: [0, 4.46, 0.14],
-    shoulderR: [0.84, 3.98, 0.02],
-    elbowR: [0.70, 3.44, 0.34],
-    wristR: [0.32, 4.22, 0.62],
-    shoulderL: [-0.84, 3.98, 0.02],
-    elbowL: [-0.74, 3.48, 0.46],
-    wristL: [-0.36, 4.28, 0.86],
-    hipR: [0.46, 2.48, 0.0],
-    kneeR: [0.56, 1.50, 0.08],
-    ankleR: [0.58, 0.38, -0.16],
-    hipL: [-0.46, 2.48, 0.0],
-    kneeL: [-0.56, 1.50, 0.46],
-    ankleL: [-0.58, 0.38, 0.32],
+    pelvisPivot: [...FUTURIST_BEE_PIVOTS.pelvisPivot],
+    waistPivot: [...FUTURIST_BEE_PIVOTS.waistPivot],
+    neckPivot: [...FUTURIST_BEE_PIVOTS.neckPivot],
+    shoulderR: [...FUTURIST_BEE_PIVOTS.shoulderR],
+    elbowR: [...FUTURIST_BEE_PIVOTS.elbowR],
+    wristR: [...FUTURIST_BEE_PIVOTS.wristR],
+    shoulderL: [...FUTURIST_BEE_PIVOTS.shoulderL],
+    elbowL: [...FUTURIST_BEE_PIVOTS.elbowL],
+    wristL: [...FUTURIST_BEE_PIVOTS.wristL],
+    hipR: [...FUTURIST_BEE_PIVOTS.hipR],
+    kneeR: [...FUTURIST_BEE_PIVOTS.kneeR],
+    ankleR: [...FUTURIST_BEE_PIVOTS.ankleR],
+    hipL: [...FUTURIST_BEE_PIVOTS.hipL],
+    kneeL: [...FUTURIST_BEE_PIVOTS.kneeL],
+    ankleL: [...FUTURIST_BEE_PIVOTS.ankleL],
     allowSubmergedY: false,
   },
   grimlock: {
@@ -283,21 +285,23 @@ export const FLAGSHIP_ANATOMICAL_RIGS: Record<FlagshipCharacterId, CharacterAnat
     allowSubmergedY: false,
   },
   skydragon: {
-    pelvisPivot: [0, 3.46, 0.0],
-    waistPivot: [0, 4.02, 0.02],
-    neckPivot: [0, 5.42, 0.12],
-    shoulderR: [0.98, 4.82, 0.02],
-    elbowR: [1.18, 4.12, 0.28],
-    wristR: [1.28, 3.68, 0.58],
-    shoulderL: [-0.98, 4.82, 0.02],
-    elbowL: [-1.18, 4.12, 0.28],
-    wristL: [-1.26, 3.68, 0.48],
-    hipR: [0.42, 3.46, 0.0],
-    kneeR: [0.50, 2.86, 0.44],
-    ankleR: [0.50, 1.78, 0.14],
-    hipL: [-0.40, 3.46, 0.0],
-    kneeL: [-0.48, 2.44, 0.08],
-    ankleL: [-0.46, 1.28, -0.06],
+    // Species-native legless serpentine sovereign (03 Benchmark B): synced directly with SKY_SOVEREIGN_PIVOTS
+    pelvisPivot: [...SKY_SOVEREIGN_PIVOTS.pelvisPivot],
+    waistPivot: [...SKY_SOVEREIGN_PIVOTS.waistPivot],
+    neckPivot: [...SKY_SOVEREIGN_PIVOTS.neckPivot],
+    shoulderR: [...SKY_SOVEREIGN_PIVOTS.shoulderR],
+    elbowR: [...SKY_SOVEREIGN_PIVOTS.elbowR],
+    wristR: [...SKY_SOVEREIGN_PIVOTS.wristR],
+    shoulderL: [...SKY_SOVEREIGN_PIVOTS.shoulderL],
+    elbowL: [...SKY_SOVEREIGN_PIVOTS.elbowL],
+    wristL: [...SKY_SOVEREIGN_PIVOTS.wristL],
+    // Neutralized unused bipedal slots (skydragon skips 2-bone leg IK entirely)
+    hipR: [SKY_SOVEREIGN_PIVOTS.tassetPivotR[0], SKY_SOVEREIGN_PIVOTS.tassetPivotR[1], SKY_SOVEREIGN_PIVOTS.tassetPivotR[2]],
+    kneeR: [SKY_SOVEREIGN_PIVOTS.tassetPivotR[0], SKY_SOVEREIGN_PIVOTS.tassetPivotR[1] - 1.0, SKY_SOVEREIGN_PIVOTS.tassetPivotR[2]],
+    ankleR: [SKY_SOVEREIGN_PIVOTS.tassetPivotR[0], SKY_SOVEREIGN_PIVOTS.tassetPivotR[1] - 2.0, SKY_SOVEREIGN_PIVOTS.tassetPivotR[2]],
+    hipL: [SKY_SOVEREIGN_PIVOTS.tassetPivotL[0], SKY_SOVEREIGN_PIVOTS.tassetPivotL[1], SKY_SOVEREIGN_PIVOTS.tassetPivotL[2]],
+    kneeL: [SKY_SOVEREIGN_PIVOTS.tassetPivotL[0], SKY_SOVEREIGN_PIVOTS.tassetPivotL[1] - 1.0, SKY_SOVEREIGN_PIVOTS.tassetPivotL[2]],
+    ankleL: [SKY_SOVEREIGN_PIVOTS.tassetPivotL[0], SKY_SOVEREIGN_PIVOTS.tassetPivotL[1] - 2.0, SKY_SOVEREIGN_PIVOTS.tassetPivotL[2]],
     allowSubmergedY: false,
   },
   devastator: {
@@ -653,32 +657,52 @@ export function solveCharacterSkeletonFrameInPlace(
   const rig = FLAGSHIP_ANATOMICAL_RIGS[charId];
   outFrame.rig = rig;
 
-  // 1. Solve Left & Right 2-Bone Leg IK
-  solveTwoBoneLegIkInPlace(
-    rig.hipR,
-    rig.kneeR,
-    rig.ankleR,
-    cmd.pelvisDropY,
-    cmd.strideRZ,
-    cmd.footLiftRY,
-    cmd.extraKneeRFlexRad,
-    outFrame.legR
-  );
-  solveTwoBoneLegIkInPlace(
-    rig.hipL,
-    rig.kneeL,
-    rig.ankleL,
-    cmd.pelvisDropY,
-    cmd.strideLZ,
-    cmd.footLiftLY,
-    cmd.extraKneeLFlexRad,
-    outFrame.legL
-  );
+  // 1. Solve Left & Right 2-Bone Leg IK (skipped for legless serpentine SkyDragon Sovereign)
+  if (charId === 'skydragon') {
+    outFrame.legR.hipPitchRad = 0;
+    outFrame.legR.kneeBendRad = 0;
+    outFrame.legR.worldKnee[0] = rig.kneeR[0];
+    outFrame.legR.worldKnee[1] = rig.kneeR[1];
+    outFrame.legR.worldKnee[2] = rig.kneeR[2];
+    outFrame.legR.worldAnkle[0] = rig.ankleR[0];
+    outFrame.legR.worldAnkle[1] = rig.ankleR[1];
+    outFrame.legR.worldAnkle[2] = rig.ankleR[2];
+    outFrame.legL.hipPitchRad = 0;
+    outFrame.legL.kneeBendRad = 0;
+    outFrame.legL.worldKnee[0] = rig.kneeL[0];
+    outFrame.legL.worldKnee[1] = rig.kneeL[1];
+    outFrame.legL.worldKnee[2] = rig.kneeL[2];
+    outFrame.legL.worldAnkle[0] = rig.ankleL[0];
+    outFrame.legL.worldAnkle[1] = rig.ankleL[1];
+    outFrame.legL.worldAnkle[2] = rig.ankleL[2];
+    outFrame.minBootClearanceLiftY = 0;
+  } else {
+    solveTwoBoneLegIkInPlace(
+      rig.hipR,
+      rig.kneeR,
+      rig.ankleR,
+      cmd.pelvisDropY,
+      cmd.strideRZ,
+      cmd.footLiftRY,
+      cmd.extraKneeRFlexRad,
+      outFrame.legR
+    );
+    solveTwoBoneLegIkInPlace(
+      rig.hipL,
+      rig.kneeL,
+      rig.ankleL,
+      cmd.pelvisDropY,
+      cmd.strideLZ,
+      cmd.footLiftLY,
+      cmd.extraKneeLFlexRad,
+      outFrame.legL
+    );
 
-  // Compute rigid whole-skeleton ground lift if extreme crouch pushes ankle below rest height
-  const ankleDeficitR = rig.ankleR[1] - 0.02 - outFrame.legR.worldAnkle[1];
-  const ankleDeficitL = rig.ankleL[1] - 0.02 - outFrame.legL.worldAnkle[1];
-  outFrame.minBootClearanceLiftY = Math.max(0, ankleDeficitR, ankleDeficitL);
+    // Compute rigid whole-skeleton ground lift if extreme crouch pushes ankle below rest height
+    const ankleDeficitR = rig.ankleR[1] - 0.02 - outFrame.legR.worldAnkle[1];
+    const ankleDeficitL = rig.ankleL[1] - 0.02 - outFrame.legL.worldAnkle[1];
+    outFrame.minBootClearanceLiftY = Math.max(0, ankleDeficitR, ankleDeficitL);
+  }
 
   // Helper to transform an upper-body joint through Pelvis -> Waist
   const xformTorsoJoint = (
@@ -1048,38 +1072,101 @@ export function applyHierarchicalPartPoseInPlace(
         px += side * flare * 0.12;
       }
     } else if (charId === 'bumblebee') {
-      // Bumblebee 45° Gullwing Camaro Door Wings (`BeeDoorWing_*`)
-      if (partName.startsWith('BeeDoorWing_')) {
+      // Futurist Sonic Brass wind-tunnel wake ribbons (`BeeDoorWing_*` / `BeeStream*` / `BeeRibbon*` / `BeeWake*`):
+      // strictly zero distortion at t=0; silky aerodynamic shimmer during live motion.
+      if (
+        partName.startsWith('BeeDoorWing_') ||
+        partName.startsWith('BeeSonicRibbon_') ||
+        partName.startsWith('BeeStream') ||
+        partName.startsWith('BeeRibbon') ||
+        partName.startsWith('BeeWake')
+      ) {
         const side = partName.includes('_L_') || px < 0 ? -1 : 1;
         const flare = cmd.dorsalAppendageFanRad * w;
-        rotatePointAroundPivotXYZInPlace(
-          side * 0.36,
-          4.16 - cmd.pelvisDropY * w,
-          -0.28,
-          flare * 0.22,
-          -side * flare * 0.72,
-          side * flare * 0.54,
-          px,
-          py,
-          pz,
-          _tmpVecA
-        );
-        px = _tmpVecA[0];
-        py = _tmpVecA[1];
-        pz = _tmpVecA[2];
-        ry -= side * flare * 0.72;
-        rz += side * flare * 0.54;
+        if (Math.abs(flare) > 1e-5) {
+          rotatePointAroundPivotXYZInPlace(
+            side * 0.42,
+            3.85 - cmd.pelvisDropY * w,
+            -0.24,
+            flare * 0.14,
+            -side * flare * 0.34,
+            side * flare * 0.22,
+            px,
+            py,
+            pz,
+            _tmpVecA
+          );
+          px = _tmpVecA[0];
+          py = _tmpVecA[1];
+          pz = _tmpVecA[2];
+          ry -= side * flare * 0.34;
+          rz += side * flare * 0.22;
+        }
       }
     } else if (charId === 'skydragon') {
-      // SkyDragon 100-Segment Living Golden Dragon Coil (`DragonLivingCoilSeg_*`)
-      if (partName.startsWith('DragonLivingCoilSeg_')) {
-        const segMatch = /DragonLivingCoilSeg_(\d+)/.exec(partName);
-        const segIdx = segMatch ? Number(segMatch[1]) : 0;
-        const wave = Math.sin(cmd.dragonCoilPhaseRad - segIdx * 0.14);
-        const cosWave = Math.cos(cmd.dragonCoilPhaseRad - segIdx * 0.14);
-        px += wave * 0.18 * w;
-        py += cosWave * 0.14 * w;
-        rz += wave * 0.16 * w;
+      // Species-native Serpentine Dragon Sovereign: waist-locked hovering serpentine tail + 6-wing dorsal breathing!
+      const liveAmp = Math.min(1, Math.abs(cmd.dragonCoilPhaseRad) * 0.85);
+      const role = skyDragonPartRole(partName);
+      if (role === 'spine') {
+        if (liveAmp > 1e-4) {
+          const segMatch = /DragonLivingCoilSeg_(\d+)/.exec(partName);
+          const segU = segMatch ? clamp01(Number(segMatch[1]) / 99) : 1.0;
+          // Anchor upper waist seam (segU ~ 0) rigidly to pelvis; let the lower coil & raised tail apex float gracefully
+          const tailWeight = smoothstep(0.08, 0.42, segU) * liveAmp * w;
+          const phase = cmd.dragonCoilPhaseRad - segU * 5.2;
+          const wave = Math.sin(phase);
+          const cosWave = Math.cos(phase);
+          px += wave * 0.085 * tailWeight;
+          py += cosWave * 0.052 * tailWeight;
+          pz += wave * 0.042 * tailWeight;
+          rz += wave * 0.068 * tailWeight;
+        }
+      } else if (role === 'wings') {
+        const side = px < -0.02 ? -1 : 1;
+        const flare = cmd.dorsalAppendageFanRad * w * liveAmp;
+        if (Math.abs(flare) > 1e-5) {
+          const hub = side < 0 ? SKY_SOVEREIGN_PIVOTS.wingHubL : SKY_SOVEREIGN_PIVOTS.wingHubR;
+          rotatePointAroundPivotXYZInPlace(
+            hub[0],
+            hub[1] - cmd.pelvisDropY * w,
+            hub[2],
+            flare * 0.10,
+            -side * flare * 0.28,
+            side * flare * 0.24,
+            px,
+            py,
+            pz,
+            _tmpVecA
+          );
+          px = _tmpVecA[0];
+          py = _tmpVecA[1];
+          pz = _tmpVecA[2];
+          rx += flare * 0.10;
+          ry -= side * flare * 0.28;
+          rz += side * flare * 0.24;
+        }
+      } else if (role === 'tassets') {
+        const side = px < -0.02 ? -1 : 1;
+        const flare = cmd.dorsalAppendageFanRad * w * liveAmp;
+        if (Math.abs(flare) > 1e-5) {
+          const piv = side < 0 ? SKY_SOVEREIGN_PIVOTS.tassetPivotL : SKY_SOVEREIGN_PIVOTS.tassetPivotR;
+          rotatePointAroundPivotXYZInPlace(
+            piv[0],
+            piv[1] - cmd.pelvisDropY * w,
+            piv[2],
+            0,
+            0,
+            side * flare * 0.14,
+            px,
+            py,
+            pz,
+            _tmpVecA
+          );
+          px = _tmpVecA[0];
+          py = _tmpVecA[1];
+          pz = _tmpVecA[2];
+          rz += side * flare * 0.14;
+        }
       }
     } else if (charId === 'devastator') {
       // Devastator Chest Vortex Grinder Turbine (`DevastatorVortexGrinder_*`) + Over-Shoulder Crane Cannon (`DevCraneBoom_*`)
@@ -1352,6 +1439,40 @@ export function applyHierarchicalPartPoseInPlace(
         rz += spin;
       }
     }
+  } else if (charId === 'skydragon' && (limb === 'leg_r' || limb === 'shin_r' || limb === 'leg_l' || limb === 'shin_l')) {
+    // SkyDragon Sovereign has NO bipedal legs: any legacy leg-bound parts (wings/tassets) follow torso + subtle wing breathing!
+    applyTorsoChain(w);
+    const liveAmp = Math.min(1, Math.abs(cmd.dragonCoilPhaseRad) * 0.85);
+    const side = px < -0.02 ? -1 : 1;
+    const flare = cmd.dorsalAppendageFanRad * w * liveAmp;
+    if (Math.abs(flare) > 1e-5) {
+      const isWing = py >= 3.85 || partName.startsWith('DragonWing') || partName.startsWith('DragonRibWing');
+      const piv = isWing
+        ? side < 0
+          ? SKY_SOVEREIGN_PIVOTS.wingHubL
+          : SKY_SOVEREIGN_PIVOTS.wingHubR
+        : side < 0
+          ? SKY_SOVEREIGN_PIVOTS.tassetPivotL
+          : SKY_SOVEREIGN_PIVOTS.tassetPivotR;
+      rotatePointAroundPivotXYZInPlace(
+        piv[0],
+        piv[1] - cmd.pelvisDropY * w,
+        piv[2],
+        isWing ? flare * 0.10 : 0,
+        isWing ? -side * flare * 0.28 : 0,
+        side * flare * (isWing ? 0.24 : 0.14),
+        px,
+        py,
+        pz,
+        _tmpVecA
+      );
+      px = _tmpVecA[0];
+      py = _tmpVecA[1];
+      pz = _tmpVecA[2];
+      rx += isWing ? flare * 0.10 : 0;
+      ry -= isWing ? side * flare * 0.28 : 0;
+      rz += side * flare * (isWing ? 0.24 : 0.14);
+    }
   } else if (limb === 'leg_r' || limb === 'shin_r') {
     // True 2-Bone IK Leg Chain!
     py -= cmd.pelvisDropY * w;
@@ -1501,11 +1622,15 @@ export function applyHierarchicalPartPoseInPlace(
       py += Math.sin(cmd.scorpionCrusherSpinRad * 0.8) * 0.06 * altW;
     }
   } else if (altW > 0.01 && charId === 'skydragon') {
-    // Eastern Sky-Dragon serpentine flight undulation along body Z in Alt-Mode!
-    const wave = Math.sin(cmd.dragonCoilPhaseRad - pz * 0.62);
-    px += wave * 0.24 * altW;
-    py += (0.28 + Math.cos(cmd.dragonCoilPhaseRad - pz * 0.62) * 0.18) * altW;
-    ry += Math.cos(cmd.dragonCoilPhaseRad - pz * 0.62) * 0.14 * altW;
+    // Eastern Sky-Dragon serpentine flight undulation along body Z in Alt-Mode (zero static distortion at t=0!)
+    const liveAmp = Math.min(1, Math.abs(cmd.dragonCoilPhaseRad) * 0.85);
+    if (liveAmp > 1e-4) {
+      const wave = Math.sin(cmd.dragonCoilPhaseRad - pz * 0.52);
+      const cosWave = Math.cos(cmd.dragonCoilPhaseRad - pz * 0.52);
+      px += wave * 0.16 * altW * liveAmp;
+      py += (0.12 + cosWave * 0.12) * altW * liveAmp;
+      ry += cosWave * 0.09 * altW * liveAmp;
+    }
   }
 
   // Final safety floor (only guards extreme sub-millimeter numeric drift, since IK already solved leg height)
@@ -1623,24 +1748,7 @@ export function applySubAssemblyHingeFoldingInPlace(
       ioRot[1] += 0.32 * env;
     }
   } else if (charId === 'skydragon') {
-    // Celestial Eastern Dragon spirals upward in an ascending S-helix into airborne War-God stance!
-    const spiralAngle = Math.sin(Math.PI * progress) * 0.48;
-    rotatePointAroundPivotXYZInPlace(
-      0,
-      3.4,
-      0,
-      0,
-      spiralAngle,
-      0,
-      ioPos[0],
-      ioPos[1],
-      ioPos[2],
-      _tmpVecA
-    );
-    ioPos[0] = _tmpVecA[0];
-    ioPos[1] = Math.max(0.2, _tmpVecA[1] + 0.35 * env);
-    ioPos[2] = _tmpVecA[2];
-    ioRot[1] += spiralAngle;
+    // Handled natively by skyDragonFold.ts 3-stage reversible mechanical solver (no global Y-spin override).
   } else if (charId === 'devastator') {
     // 6-Constructicon Heavy Combiner Docking: bulldozer chest locks wide while excavator boom & mixer drum dock onto arms!
     if (limb === 'arm_r' || limb === 'forearm_r') {
@@ -1828,11 +1936,12 @@ export class FlagshipDynamicsRuntime {
       idleDorsalFan = 0.14 + params.wingFlareTarget * 0.55;
       hipAbduct = 0.14;
     } else if (params.charId === 'bumblebee') {
-      // Rhythmic boxer footwork bob & Camaro gullwing flutter!
-      idleBreatheCrouch = 0.07 + Math.abs(Math.sin(t * 3.8)) * 0.055;
-      idleTorsoPitch = 0.10 + Math.sin(t * 3.8) * 0.025;
-      idleDorsalFan = 0.16 + params.wingFlareTarget * 0.62 + Math.sin(t * 4.2) * 0.08;
-      hipAbduct = 0.07;
+      // Futurist Boccioni Sonic Sprinter: ZERO static crouch / bow-leg distortion at t=0;
+      // poised breathing micro-flow & aerodynamic brass ribbon flutter in live motion.
+      idleBreatheCrouch = 0.0;
+      idleTorsoPitch = Math.sin(t * 2.2) * 0.018;
+      idleDorsalFan = params.wingFlareTarget * 0.42 + Math.sin(t * 2.6) * 0.055;
+      hipAbduct = 0.0;
     } else if (params.charId === 'grimlock') {
       // Heavy Jurassic Tyrant forward lean & roaring chest heave!
       idleBreatheCrouch = 0.04 + Math.sin(t * 1.85) * 0.035;
@@ -1840,11 +1949,11 @@ export class FlagshipDynamicsRuntime {
       idleDorsalFan = 0.12 + params.wingFlareTarget * 0.48;
       hipAbduct = 0.08;
     } else if (params.charId === 'skydragon') {
-      // Celestial airborne War-God zero-ground-contact poise!
+      // Species-native Serpentine Dragon Sovereign: poised hovering upper body + slow dorsal 6-wing breathing!
       idleBreatheCrouch = 0.0;
-      idleTorsoPitch = 0.04 + Math.sin(t * 1.6) * 0.025;
-      idleDorsalFan = 0.15 + params.wingFlareTarget * 0.58 + Math.sin(t * 2.0) * 0.07;
-      hipAbduct = 0.05;
+      idleTorsoPitch = Math.sin(t * 1.45) * 0.018;
+      idleDorsalFan = params.wingFlareTarget * 0.44 + Math.sin(t * 1.65) * 0.065;
+      hipAbduct = 0.0;
     } else if (params.charId === 'devastator') {
       // Hunched 6-Constructicon Heavy-Industry Colossus seismic stance!
       idleBreatheCrouch = 0.14 + Math.sin(t * 1.45) * 0.045;
@@ -1885,7 +1994,7 @@ export class FlagshipDynamicsRuntime {
       isWhaleSwim
         ? params.armRPitchTarget + Math.sin(t * 2.6 + params.walkPhaseRad * 0.4) * (0.18 + 0.24 * wAmp)
         : isDragonFly
-          ? params.armRPitchTarget + 0.14 * wAmp + Math.sin(t * 2.2) * 0.08
+          ? params.armRPitchTarget + 0.12 * wAmp + Math.sin(t * 1.65) * 0.035
           : params.armRPitchTarget - walkSin * 0.34 * wAmp,
       dt
     );
@@ -1895,26 +2004,42 @@ export class FlagshipDynamicsRuntime {
             Math.sin(t * 2.6 + params.walkPhaseRad * 0.4 + 0.35) * (0.18 + 0.24 * wAmp) +
             params.cannonPitchRad
         : isDragonFly
-          ? params.armLPitchTarget + 0.14 * wAmp - Math.sin(t * 2.2) * 0.08 + params.cannonPitchRad
+          ? params.armLPitchTarget + 0.12 * wAmp - Math.sin(t * 1.65) * 0.035 + params.cannonPitchRad
           : params.armLPitchTarget + walkSin * 0.34 * wAmp + params.cannonPitchRad,
       dt
     );
 
     cmd.shoulderRPitchRad = rArmSpring;
     cmd.shoulderRYawRad = params.armRYawTarget;
-    cmd.shoulderRRollRad = params.armRRollTarget + (isWhaleSwim || isDragonFly ? 0.16 + 0.18 * wAmp : 0.05);
+    cmd.shoulderRRollRad =
+      params.armRRollTarget +
+      (isWhaleSwim
+        ? 0.16 + 0.18 * wAmp
+        : isDragonFly
+          ? 0.025 * Math.sin(t * 1.65) + 0.10 * wAmp
+          : params.charId === 'bumblebee'
+            ? 0.02 * Math.sin(t * 2.2)
+            : 0.05);
     cmd.elbowRFlexRad =
       params.elbowRFlexTarget +
-      (isWhaleSwim || isDragonFly ? 0.18 * wAmp : Math.max(0, -walkSin) * 0.24 * wAmp) +
+      (isWhaleSwim ? 0.18 * wAmp : isDragonFly ? 0.10 * wAmp : Math.max(0, -walkSin) * 0.24 * wAmp) +
       (params.charId === 'b_scorpion' ? 0.12 : 0);
     cmd.wristRTwistRad = params.strikeDrive * 0.45;
 
     cmd.shoulderLPitchRad = lArmSpring - params.cannonRecoil * 0.28;
     cmd.shoulderLYawRad = params.armLYawTarget + params.cannonYawRad;
-    cmd.shoulderLRollRad = params.armLRollTarget - (isWhaleSwim || isDragonFly ? 0.16 + 0.18 * wAmp : 0.04);
+    cmd.shoulderLRollRad =
+      params.armLRollTarget -
+      (isWhaleSwim
+        ? 0.16 + 0.18 * wAmp
+        : isDragonFly
+          ? 0.025 * Math.sin(t * 1.65) + 0.10 * wAmp
+          : params.charId === 'bumblebee'
+            ? 0.02 * Math.sin(t * 2.2)
+            : 0.04);
     cmd.elbowLFlexRad =
       params.elbowLFlexTarget +
-      (isWhaleSwim || isDragonFly ? 0.18 * wAmp : Math.max(0, walkSin) * 0.24 * wAmp) +
+      (isWhaleSwim ? 0.18 * wAmp : isDragonFly ? 0.10 * wAmp : Math.max(0, walkSin) * 0.24 * wAmp) +
       params.cannonRecoil * 0.24 +
       (params.charId === 'b_scorpion' ? 0.12 : 0);
     cmd.wristLTwistRad = -params.strikeDrive * 0.35;
@@ -1929,13 +2054,13 @@ export class FlagshipDynamicsRuntime {
       cmd.extraKneeRFlexRad = 0.24 * wAmp + params.crouchDepth * 0.45;
       cmd.extraKneeLFlexRad = 0.28 * wAmp + params.crouchDepth * 0.45;
     } else if (isDragonFly) {
-      // Celestial airborne flight tuck: asymmetric superhero hover knees, zero ground stomping!
-      cmd.strideRZ = -0.34 * (0.35 + 0.65 * wAmp);
-      cmd.strideLZ = 0.12 * (0.35 + 0.65 * wAmp);
-      cmd.footLiftRY = 0.28 + 0.18 * wAmp;
-      cmd.footLiftLY = 0.44 + 0.22 * wAmp;
-      cmd.extraKneeRFlexRad = 0.26 + 0.22 * wAmp + params.crouchDepth * 0.35;
-      cmd.extraKneeLFlexRad = 0.56 + 0.28 * wAmp + params.crouchDepth * 0.35;
+      // Species-native legless serpentine Dragon Sovereign: ZERO bipedal knee-tuck, foot-lift, or invisible-stool crouch!
+      cmd.strideRZ = 0;
+      cmd.strideLZ = 0;
+      cmd.footLiftRY = 0;
+      cmd.footLiftLY = 0;
+      cmd.extraKneeRFlexRad = 0;
+      cmd.extraKneeLFlexRad = 0;
     } else {
       const strideLen =
         params.charId === 'devastator'
@@ -1975,8 +2100,9 @@ export class FlagshipDynamicsRuntime {
       params.skillCrusherSnap01 * 0.52;
     cmd.grimlockPincerSpinRad = t * (2.8 + params.strikeDrive * 9.5 + params.skillCrusherSnap01 * 12.0);
 
-    cmd.dragonCoilPhaseRad = t * (3.2 + params.skillTailWhip * 4.5);
-    cmd.dragonHoverBobY = 0.08 + Math.sin(t * 2.0) * 0.12;
+    cmd.dragonCoilPhaseRad = t * (2.2 + params.skillTailWhip * 3.8);
+    // Gentle sovereign levitation hover (strictly 0 at t=0 so static poses keep exact sculpted altitude)
+    cmd.dragonHoverBobY = Math.sin(t * 1.65) * 0.085;
 
     cmd.devastatorGrinderSpinRad = t * (5.2 + params.skillCrusherSnap01 * 16.0);
     cmd.devastatorMixerSpinRad = -t * (3.6 + params.strikeDrive * 8.0 + params.skillCrusherSnap01 * 12.0);

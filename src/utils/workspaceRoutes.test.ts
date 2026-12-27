@@ -79,3 +79,9 @@ test('iron native views and previous same-project URLs resolve to one workspace'
   assert(!workspaceSearch({workspace:'warehouse'},check).includes('iron'));
   assert.deepEqual(resolveWorkspaceLocation('?mode=iron&ironView=https://example.com'), {workspace:'iron'});
 });
+
+test('native Optimus awakening preserves its same-project film route', () => {
+  const target = { workspace:'iron',ironView:'awakening' } as const;
+  assert.deepEqual(resolveWorkspaceLocation('?mode=iron&ironView=awakening&film=1'),target);
+  assert.deepEqual(resolveWorkspaceLocation(workspaceSearch(target)),target);
+});

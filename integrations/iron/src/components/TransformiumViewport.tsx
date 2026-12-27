@@ -441,14 +441,22 @@ export function TransformiumViewport({
       presetId: string;
       file?: File;
       extraYaw: number;
-    } = { type: 'preset', presetId: 'ferrari', extraYaw: 0 };
+    } = {
+      type: 'preset',
+      presetId: new URLSearchParams(window.location.search).get('formA') || 'ferrari',
+      extraYaw: 0,
+    };
 
     let slotBSource: {
       type: 'preset' | 'file';
       presetId: string;
       file?: File;
       extraYaw: number;
-    } = { type: 'preset', presetId: 'xbot_prime', extraYaw: 0 };
+    } = {
+      type: 'preset',
+      presetId: new URLSearchParams(window.location.search).get('formB') || 'xbot_prime',
+      extraYaw: 0,
+    };
 
     // Simulation & AAA Combat state
     const GLB_GROUND_SLAM_DURATION_SEC = GROUND_SLAM_DURATION_SEC;

@@ -2,7 +2,7 @@ import { isOpenDemoId, type OpenDemoRoute } from './openDemos.ts';
 import { isHardwareId, type HardwareRoute } from './hardware.ts';
 
 export type EngineeringMode = 'cad_hub' | 'sandbox' | 'mars_combat';
-export type IronView = 'inspect' | 'paleo' | 'cutaway';
+export type IronView = 'inspect' | 'paleo' | 'cutaway' | 'awakening' | 'dragon';
 export type IronRoute = { workspace: 'iron'; ironView?: IronView };
 export type WorkspaceRoute = IronRoute | { workspace: 'warehouse' } | { workspace: 'automotive' } | { workspace: 'engineering'; mode: EngineeringMode } | OpenDemoRoute | HardwareRoute;
 
@@ -28,7 +28,7 @@ export function resolveWorkspaceLocation(search: string): WorkspaceRoute {
   if (mode === 'automotive' || params.get('workspace') === 'automotive') return { workspace: 'automotive' };
   if (mode === 'iron' || params.get('workspace') === 'iron') {
     const view = params.get('ironView');
-    if (view === 'inspect' || view === 'paleo' || view === 'cutaway') return { workspace: 'iron', ironView: view };
+    if (view === 'inspect' || view === 'paleo' || view === 'cutaway' || view === 'awakening' || view === 'dragon') return { workspace: 'iron', ironView: view };
     if (params.get('review') === 'grimlock-cutaway') return { workspace: 'iron', ironView: 'cutaway' };
     if (params.get('view') === 'paleo') return { workspace: 'iron', ironView: 'paleo' };
     return { workspace: 'iron' };

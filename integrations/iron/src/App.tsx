@@ -96,8 +96,12 @@ export default function App() {
   const [durationSec, setDurationSec] = useState<number>(2.8);
   const [glbCamPreset, setGlbCamPreset] = useState<TransformiumCameraPreset>('hero_low');
 
-  const [slotAPresetId, setSlotAPresetId] = useState<string>('ferrari');
-  const [slotBPresetId, setSlotBPresetId] = useState<string>('xbot_prime');
+  const [slotAPresetId, setSlotAPresetId] = useState<string>(
+    () => new URLSearchParams(window.location.search).get('formA') || 'ferrari'
+  );
+  const [slotBPresetId, setSlotBPresetId] = useState<string>(
+    () => new URLSearchParams(window.location.search).get('formB') || 'xbot_prime'
+  );
   const [slotASummary, setSlotASummary] = useState<SlotAssetSummary | null>(null);
   const [slotBSummary, setSlotBSummary] = useState<SlotAssetSummary | null>(null);
 

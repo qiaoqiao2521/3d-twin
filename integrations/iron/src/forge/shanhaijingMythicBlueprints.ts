@@ -9,6 +9,7 @@ import type { ForgeMaterialKey } from './forgeGeometriesAndMaterials';
 import type { ForgeGeoKind, FullForgePartBlueprint } from './forgeAssembly514';
 import { createCollector, type CybertronCharacterId } from './forgeCharacters';
 import type { BeastAnimMeta, BeastGaitFamily } from './beastLocomotion';
+import { buildFuturistBaihuBlueprints } from './futuristBaihuSculpt';
 
 export type ShanhaijingMythicId =
   | 'sh_zhuque'
@@ -620,6 +621,9 @@ function evalAltCoreOrWeaponAnchor(
 export function buildShanhaijingMythic2480Blueprints(
   charId: ShanhaijingMythicId
 ): FullForgePartBlueprint[] {
+  if ((charId as string) === 'sh_baihu') {
+    return buildFuturistBaihuBlueprints();
+  }
   const pal = MYTHIC_PALETTES[charId];
   const col = createCollector();
   const altHead = evalAltHeadAnchor(charId);

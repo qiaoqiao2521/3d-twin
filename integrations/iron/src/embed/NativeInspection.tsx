@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CybertronForgeViewport, type CybertronForgeHandle, type ForgeCameraPreset, type ForgeTelemetryRefs,
+  CybertronForgeViewport, type CybertronForgeHandle, type ForgeCameraPreset, type ForgeTelemetryRefs, type InspectRenderMode,
 } from '../components/CybertronForgeViewport';
 import { FORGE_CHARACTER_ROSTER, type CybertronCharacterId } from '../forge/forgeCharacters';
 import { DEFAULT_ENGINEERING_LAB_STATE } from '../forge/caeAndPhysicsLab';
@@ -8,15 +8,25 @@ import { initialForgeCharacter } from '../paleo/paleoIntegration';
 import { buildIronInspection, resolveIronPart } from './ironStructure';
 import upstream from '../../SOURCE.json';
 
+function initialInspectCharacter(search: string): CybertronCharacterId {
+  const req = new URLSearchParams(search).get('character');
+  if (req && FORGE_CHARACTER_ROSTER.some(c => c.id === req)) return req as CybertronCharacterId;
+  return initialForgeCharacter(search);
+}
+
 const LAB = {...DEFAULT_ENGINEERING_LAB_STATE, horrorAudioEnabled:false, motionBlur:0, bloomStrength:.12};
+const RENDER_MODES = [
+  ['normal','正常材质'], ['clay','纯灰模（无特效）'], ['silhouette','纯轮廓（无特效）']
+] as const satisfies readonly (readonly [InspectRenderMode, string])[];
 const CAMERAS = [
   ['hero_low','角色全景'], ['highway_chase','追随'], ['bullet_time_orbit','环绕'],
   ['battlemask_closeup','面部'], ['matrix_closeup','胸部'], ['over_shoulder_combat','越肩'], ['rear_wings','背部']
 ] as const satisfies readonly (readonly [ForgeCameraPreset, string])[];
 
 export default function NativeInspection() {
-  const [character,setCharacter] = useState<CybertronCharacterId>(()=>initialForgeCharacter(location.search));
+  const [character,setCharacter] = useState<CybertronCharacterId>(()=>initialInspectCharacter(location.search));
   const [camera,setCamera] = useState<ForgeCameraPreset>('hero_low');
+  const [renderMode,setRenderMode] = useState<InspectRenderMode>('normal');
   const [progress,setProgress] = useState(0);
   const [part,setPart] = useState<string|null>(null);
   const [isolated,setIsolated] = useState(false);
@@ -60,7 +70,7 @@ export default function NativeInspection() {
           activeCameraPreset={camera} hudHidden tacticalScannerEnabled={false} labOpen={false} labState={LAB}
           forgeHandleRef={forge} telemetryRefs={telemetry} onChangeXRayGroup={()=>{}}
           onReady={handle=>{
-            handle.setMuted(true);handle.setCameraPreset(camera);handle.scrubTo(progress);
+            handle.setMuted(true);handle.setCameraPreset(camera);handle.setInspectRenderMode(renderMode);handle.scrubTo(progress);
             if(part){const id=resolveIronPart(snapshot,part);if(id!==null){if(isolated)handle.isolateInspectionPart(id);else handle.selectInspectionPart(id);}}
             setReady(true);
           }}/>}
@@ -72,6 +82,8 @@ export default function NativeInspection() {
         {FORGE_CHARACTER_ROSTER.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select></label>
       <label className="iron-inspection-field">镜头<select aria-label="镜头" value={camera} onChange={e=>{const next=e.target.value as ForgeCameraPreset;setCamera(next);forge.current?.setCameraPreset(next);}}>
         {CAMERAS.map(([id,label])=><option value={id} key={id}>{label}</option>)}</select></label>
+      <label className="iron-inspection-field">材质模式<select aria-label="材质模式" value={renderMode} onChange={e=>{const next=e.target.value as InspectRenderMode;setRenderMode(next);forge.current?.setInspectRenderMode(next);}}>
+        {RENDER_MODES.map(([id,label])=><option value={id} key={id}>{label}</option>)}</select></label>
       <label className="iron-inspection-field">变形进度 <output>{progress.toFixed(2)}</output><input type="range" aria-label="变形进度" value={progress} min={0} max={1} step={.01} disabled={!ready}
         onChange={e=>{const value=Number(e.target.value);setProgress(value);forge.current?.scrubTo(value);}}/></label>
       <div className="my-2 flex flex-wrap gap-1">

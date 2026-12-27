@@ -1,4 +1,5 @@
 import {mountRoo} from './kangarooRoleBody';
+import { buildFuturistCheetahBlueprints } from './futuristCheetahSculpt';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -41,33 +42,33 @@ export const WILD_FIVE_SIGNATURE_GROUPS: Record<WildFiveAnimalId, SignatureGroup
   b_cheetah: [
     {
       id: 'windshield_matrix',
-      shortLabel: '流线豹胸·涡轮芯',
-      mappingTitle: '极速弓脊猎豹胸腔与泪痕豹首 → 疾风刺客流线胸甲与涡轮核 (360件)',
+      shortLabel: '液态豹首·胸肋流线',
+      mappingTitle: '液态镀铬猎豹雕塑首颈与胸骨龙骨 → 未来主义疾速刺客面甲胸廓',
     },
     {
       id: 'grille_abdomen',
-      shortLabel: '黑斑脊甲·柔腹',
-      mappingTitle: '高弹性仿生豹脊与碳黑斑纹侧甲 → 轻量化刺客腰腹密封段 (420件)',
+      shortLabel: '镂空肋骨·黑铬脊',
+      mappingTitle: '22节黑铬脊椎与11对拉丝钛灰镂空解剖肋笼 → 雕塑感镂空束腰胸腹',
     },
     {
       id: 'smokestack_shoulders',
-      shortLabel: '双涡轮肩·电刃拐',
-      mappingTitle: '流线前肩胛进气道翻转展开 → 刺客高速肩翼与双臂雷电拐刃 (480件)',
+      shortLabel: '熔铬肩翼·前臂风刃',
+      mappingTitle: '双层熔融镀铬肩胛披覆与流线前肢 → 波丘尼疾速肩甲与后掠臂翼',
     },
     {
       id: 'six_wheels',
-      shortLabel: '平衡长尾·雷影鞭',
-      mappingTitle: '2.6米高速配重平衡猎豹尾 → 背后矢量尾鞭推进器与电光双刃 (360件)',
+      shortLabel: '风洞流带·S形长尾',
+      mappingTitle: '二十余道扭转金属风洞流线带与28节S形尾鞭 → 扇状展开背后音速尾迹翼',
     },
     {
       id: 'chassis_legs_wings',
-      shortLabel: '三段弹簧·极速胫',
-      mappingTitle: '四足三段趾行弹簧冲刺豹腿 → 极速推进反曲刀锋战胫 (580件)',
+      shortLabel: '肌腱豹腿·风刃战胫',
+      mappingTitle: '交织镀铬肌肉束与双爪着地疾驰后肢 → 波丘尼前倾冲刺雕塑双腿与腿翼',
     },
     {
       id: 'commander_head_weapons',
-      shortLabel: '泪纹豹盔·音速目',
-      mappingTitle: '猎豹泪纹流线颅冠升起闭合 → 雷影猎豹极速刺客头雕 (280件)',
+      shortLabel: '雕塑豹冠·无光面甲',
+      mappingTitle: '流线猫科颅骨与黑铬泪沟 → 零发光纯金属未来主义疾速头雕',
     },
   ],
   b_crocodile: [
@@ -229,13 +230,13 @@ export function evaluateWildFiveWholeRigTrajectoryInPlace(
 
   switch (charId) {
     case 'b_cheetah':
-      out.pivotY = 1.48 + p * 1.35;
-      out.liftY = bell * 1.68;
-      out.forwardSurgeZ = s2 * 0.62;
-      out.pitchRad = -s2 * 0.34;
-      out.yawRad = s * bell * 0.28;
-      out.slamImpactWindow = p >= 0.87 && p <= 0.95;
-      out.vortexIntensity01 = bell * 0.82;
+      out.pivotY = 1.48 + p * 1.25;
+      out.liftY = bell * 0.56;
+      out.forwardSurgeZ = s2 * 0.24;
+      out.pitchRad = -s2 * 0.16;
+      out.yawRad = s * bell * 0.14;
+      out.slamImpactWindow = p >= 0.88 && p <= 0.95;
+      out.vortexIntensity01 = bell * 0.55;
       return out;
     case 'b_crocodile':
       out.pivotY = 1.25 + p * 1.45;
@@ -286,16 +287,22 @@ export function applyWildFivePartLiveDynamicsInPlace(
   const nm = spec.name;
 
   if (charId === 'b_cheetah') {
+    const ramp = Math.min(1, Math.max(0, elapsedSec * 3.0));
+    if (ramp <= 1e-4) return;
     if (nm.startsWith('CheetahWhipTail_')) {
-      const segU = (spec.id % 40) / 39;
-      const whip = Math.sin(elapsedSec * 5.2 - segU * 3.1) * (0.18 * truckBlend + 0.08 * mechaBlend) * segU;
+      const segU = (spec.id % 28) / 27;
+      const whip = Math.sin(elapsedSec * 4.4 - segU * 2.8) * (0.12 * truckBlend + 0.05 * mechaBlend) * segU * ramp;
       io.pos[0] += whip;
-      io.pos[1] += Math.cos(elapsedSec * 5.2 - segU * 2.6) * 0.06 * segU * truckBlend;
-      io.rot[1] += whip * 0.9;
+      io.pos[1] += Math.cos(elapsedSec * 4.4 - segU * 2.4) * 0.04 * segU * truckBlend * ramp;
+      io.rot[1] += whip * 0.65;
     } else if (nm.startsWith('CheetahSprintSpine_')) {
-      const flex = Math.sin(elapsedSec * 6.4) * 0.055 * truckBlend;
+      const flex = Math.sin(elapsedSec * 5.2) * 0.028 * truckBlend * ramp;
       io.pos[1] += flex;
-      io.rot[0] += flex * 0.7;
+      io.rot[0] += flex * 0.45;
+    } else if (nm.startsWith('FuturistWindRibbon_')) {
+      const wave = Math.sin(elapsedSec * 4.8 + spec.id * 0.37) * 0.018 * ramp;
+      io.pos[1] += wave;
+      io.rot[2] += wave * 0.5;
     }
     return;
   }
@@ -353,10 +360,10 @@ export function formatWildFiveTransformPhaseReadout(
 ): string | null {
   if (!isWildFiveAnimalCharacter(charId)) return null;
   if (charId === 'b_cheetah') {
-    if (p <= 0.005) return '雷影猎豹极速态 · 弓脊爆发与 2.6 米平衡长尾疾驰巡航';
-    if (p < 0.50) return '音速起跃变形 · 泪纹豹首居中锁扣胸膛 · 弹簧四肢延展化刀锋胫';
-    if (p < 0.995) return '双刃咬合锁定 · 平衡长尾化作矢量尾鞭 · 雷电双拐刃弹出就绪';
-    return '雷影猎豹刺客 · 双雷电拐刃与矢量推进尾鞭 2,480 件实心守恒';
+    if (p <= 0.005) return '凝固极速态 · 6.2 米液态镀铬镂空肋骨猎豹与二十余道风洞流线带';
+    if (p < 0.50) return '波丘尼流线拔升 · 液态镀铬肌束与风洞流带沿脊柱向上重构';
+    if (p < 0.995) return '疾速刺客定型 · 镂空肋骨胸膛锁合 · 后掠肩臂风刃与扇尾展开';
+    return '雷影猎豹 · 凝固极速 · 波丘尼未来主义纯金属疾速雕塑形态';
   }
   if (charId === 'b_crocodile') {
     if (p <= 0.005) return '裂渊巨鳄潜行态 · 1.8 米锯齿巨颚与双排骨板重甲贴地推进';
@@ -1883,7 +1890,7 @@ export function buildWildFiveAnimal2480Blueprints(
 ): FullForgePartBlueprint[] {
   switch (id) {
     case 'b_cheetah':
-      return buildCheetah2480();
+      return buildFuturistCheetahBlueprints();
     case 'b_crocodile':
       return buildCrocodile2480();
     case 'b_stag':

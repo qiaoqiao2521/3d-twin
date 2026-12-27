@@ -8,3 +8,8 @@ dist
 /public/hardware/
 __pycache__/
 *.pyc
+*.bak
+*.bak-*
+*.log
+*.db
+*.sqlite*

@@ -1,4 +1,5 @@
 import type {FullForgePartBlueprint} from './forgeAssembly514';
+import {SKY_SOVEREIGN_PIVOTS,skyDragonPartRole} from './skyDragonBody';
 
 export type SkyForm='beast'|'robot';
 export type SkySide=-1|1;
@@ -115,15 +116,17 @@ const reorient=(o:Out,a:SkyPoint,pitch:number,yaw:number,roll=0)=>{
 };
 export function setSkyPart(p:SkyDragonPose,s:FullForgePartBlueprint,o:Out){
  const n=s.name;if(!/^Dragon/.test(n))return false;
- const isHead=/^Dragon(?:Shoulder|RightThunderHalberdCore|LeftThunderHalberdCore|Whisker|WarGodCrownHelm|WarGodHelmDome|ThunderPearl)/.test(n);
- const span=n.startsWith('DragonLivingCoilSeg_')?s.beastAnim?.segU:undefined;
+ const isHead=/^Dragon(?:Shoulder|RightThunderHalberdCore|LeftThunderHalberdCore|ThunderHalberd|Whisker|WarGodCrownHelm|WarGodHelmDome|ThunderPearl)/.test(n);
+ const span=n.startsWith('DragonLivingCoilSeg_')?s.beastAnim?.segU:(n.startsWith('DragonTailFan')||n.startsWith('DragonTailBlade')?1:undefined);
  if(typeof span==='number'){
   const u=span,side=p.side,w=.14*u+.86*u*u;
   const gain=p.form==='beast'?1:.56,phase=p.phase-2.55*u;
   const dx=gain*(side*p.bend*w*Math.sin(u*Math.PI*.82)+side*p.tail*.24*w**2+p.feather*w*Math.sin(phase));
   const dy=gain*(p.swell*Math.sin(u*Math.PI)+p.feather*.31*w*Math.cos(phase));
   const baseU=clamp(u-.006,0,1),dxx=gain*(side*p.bend*(.14*baseU+.86*baseU**2)*Math.sin(baseU*Math.PI*.82)+side*p.tail*.24*(.14*baseU+.86*baseU**2)**2+p.feather*(.14*baseU+.86*baseU**2)*Math.sin(p.phase-2.55*baseU));
-  o.x+=dx;o.y+=dy;o.z+=gain*(p.close*.25*w+p.neck*.095*(1-u))-p.tailRun*clamp((u-.58)/.42,0,1)**1.55;o.ry-=Math.atan((dx-dxx)/.035);o.rz+=.13*side*p.bend*w;
+  // In robot sovereign mode, keep waist root (u=0) locked onto pelvis while letting the suspended serpentine coil flow freely.
+  const neckShift=p.form==='beast'?p.neck*.095*(1-u):0;
+  o.x+=dx;o.y+=dy;o.z+=gain*(p.close*.25*w+neckShift)-p.tailRun*clamp((u-.58)/.42,0,1)**1.55;o.ry-=Math.atan((dx-dxx)/.035);o.rz+=.13*side*p.bend*w;
   return true;
  }
  if(p.form==='beast'){
@@ -134,18 +137,30 @@ export function setSkyPart(p:SkyDragonPose,s:FullForgePartBlueprint,o:Out){
    reorient(o,[side*.30,2.11,zz?1.18:-1.15],p.close*.31+p.swell*.6,p.bend*.24*p.side,side*p.close*.35);
   }
  }else{
-  if(/^DragonShoulderHeadJaw_/.test(n)&&s.beastAnim?.role==='jaw')reorient(o,[1.36,5.02,.37],p.jaw,0);
-  if(/^DragonShoulder/.test(n))reorient(o,[1.07,5.02,.12],-.25*p.neck+p.aimPitch,p.yaw*p.side,0);
+  // 03 Sovereign Mode: centered chest pearl cannon muzzle (NO right-shoulder dragon head!)
+  const role=skyDragonPartRole(n);
+  if(role==='pearl'){
+   reorient(o,SKY_SOVEREIGN_PIVOTS.chestPearl,-.25*p.neck+p.aimPitch,p.yaw*p.side,0);
+  }else if(role==='helm'||role==='whiskers'){
+   reorient(o,SKY_SOVEREIGN_PIVOTS.neckPivot,-.18*p.neck,p.yaw*p.side*.72,p.bend*.04*p.side);
+  }else if(role==='wings'){
+   // 6 dorsal antique-bronze dragon-rib wing blades: regal breathing flare around SKY_SOVEREIGN_PIVOTS.wingHubL/R
+   const wSide=s.mechaPos[0]>=0?1:-1;
+   const hub=wSide<0?SKY_SOVEREIGN_PIVOTS.wingHubL:SKY_SOVEREIGN_PIVOTS.wingHubR;
+   const flare=p.shoulder*.38+p.swell*.65+p.feather*1.4;
+   if(Math.abs(flare)>1e-5)reorient(o,hub,flare*.12,-wSide*flare*.28,wSide*flare*.24);
+  }
   const bind=s.limbBinding;
   if(bind==='forearm_l'||bind==='forearm_r'){
    const right=bind==='forearm_r',side=right?1:-1,amount=right?p.wristR:p.wristL;
-   reorient(o,[side*1.16,3.78,.31],.28*amount,p.side*.64*amount,side*.46*amount);
-   const windHook=/^Dragon(?:ThunderHalberd(?:Shaft|Crescent)_|RightThunderHalberdCore)/.test(n);
-   // Present the real rigid carried shaft along the strike line. This is a
-   // linked turn about the wrist, not extra front-reach collision.
+   const wrist=right?SKY_SOVEREIGN_PIVOTS.wristR:SKY_SOVEREIGN_PIVOTS.wristL;
+   // Outward-angled twin curved scimitar grip centered on SKY_SOVEREIGN_PIVOTS.wristL/R
+   reorient(o,wrist,.28*amount,p.side*.64*amount,side*.46*amount);
+   const windHook=role==='blades';
+   // Present the real rigid carried curved blade along the strike line about the wrist.
    if(windHook){
      const pitch=right?Math.max(0,-p.polePitch):Math.max(0,p.polePitch);
-     if(pitch>0)reorient(o,[side*1.16,3.78,.31],pitch,-.23*side*pitch);
+     if(pitch>0)reorient(o,wrist,pitch,-.23*side*pitch);
    }
   }
  }
@@ -172,6 +187,7 @@ export function skyProbePart(name:string,form:SkyForm):SkyProbe|null {
   const hook=/^DragonThunderHalberdCrescent_(37[0-5]|38[6-9]|40[4-9])$/.exec(name);
   if(hook)return Number(hook[1])%2===0?'hookL':'hookR';
   if(name==='DragonRightThunderHalberdCore')return 'hookR';
+  if(name==='DragonLeftThunderHalberdCore')return 'hookL';
   const shaft=/^DragonThunderHalberd(?:Shaft|Crescent)_(45[0-9]|46[0-9]|47[0-6]|29[0-9]|30[0-7])$/.exec(name);
   if(shaft)return Number(shaft[1])%2===0?'hookL':'hookR';
   if(/^DragonLivingCoilSeg_(4[358]|52)_/.test(name))return 'belt';
@@ -199,7 +215,7 @@ export function skyHullLane(name:string,form:SkyForm){
   // Individual row pairs, not whole side AABBs that obstruct the empty belly.
   const index=Math.floor(i/2),s=i%2;
   if(form==='robot'&&index<84)return 0;
-  return 29+Math.floor(index/6)*2+s;
+  return Math.min(SKY_HULL_LANES-1,29+Math.floor(index/6)*2+s);
  }
  return -1;
 }

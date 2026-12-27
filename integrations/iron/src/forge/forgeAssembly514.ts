@@ -31,8 +31,9 @@ import {raptorGeometry,raptorPartContact,raptorSupport,raptorLane,type RaptorGeo
 import {sampleRaptorFold} from './velociraptorBody';
 import {newBrachioGeometry,brachioFoot,brachioHullGroup,brachioMuzzle,brachioProbePart,type BrachioGeometry} from './brachiosaurusActions';
 import {sampleBrachioFold} from './brachiosaurusBody';
-import {SKY_BODY_LINKS,SKY_LINK_TEMPLATE_RADIUS} from './skyDragonBody';
+import {SKY_BODY_LINKS,SKY_LINK_TEMPLATE_RADIUS,SKY_SOVEREIGN_PIVOTS} from './skyDragonBody';
 import {createSkyProbeGeometry,skyProbePart,skyHullLane,type SkyProbeGeometry} from './skyDragonActions';
+import {evaluateSkyDragonSovereignFoldInPlace} from './skyDragonFold';
 import {silkBodyZone,silkPad,silkProbe,type SilkGeometry,type SilkPoint} from './spiderSilkStance';
 import {grimGroup,grimPad,grimHullZone,type GrimGeometry,type GrimPoint} from './grimlockCommandStance';
 import {devHullZone,devPad,devToolPart,type DevGeometry,type DevPoint} from './devastatorHydraulics';
@@ -3794,10 +3795,98 @@ export interface CybertronForgeRig {
 export function createCybertronForge514Rig(
   isSoftwareGl: boolean,
   maxAnisotropy = 4,
-  initialCharacter: CybertronCharacterId = 'optimus'
+  initialCharacter: CybertronCharacterId = 'optimus',
+  look: 'standard' | 'awakening' = 'standard',
 ): CybertronForgeRig {
   const geoKit = createForgeGeometryKit();
   const matLib = createForgeMaterialLibrary(maxAnisotropy, isSoftwareGl);
+  // SkyDragon-exclusive PBR CMF material overrides (65% matte cool dark titanium + 25% brushed antique bronze-gold + 10% restrained jade-cyan)
+  // Cloned lazily so none of the other 86 characters are affected.
+  let skyDragonBaseMats: Record<ForgeMaterialKey, THREE.MeshPhysicalMaterial> | null = null;
+  const skyDragonClonedMats: { mat: THREE.MeshPhysicalMaterial; baseClearcoat: number }[] = [];
+  const getSkyDragonBaseMats = (): Record<ForgeMaterialKey, THREE.MeshPhysicalMaterial> => {
+    if (skyDragonBaseMats) return skyDragonBaseMats;
+    const tuned: Record<ForgeMaterialKey, THREE.MeshPhysicalMaterial> = { ...matLib.base };
+    const cloneKey = (
+      key: ForgeMaterialKey,
+      configure: (m: THREE.MeshPhysicalMaterial, hadMap: boolean) => void
+    ) => {
+      const src = matLib.base[key];
+      const copy = src.clone();
+      configure(copy, Boolean(src.map));
+      copy.needsUpdate = true;
+      tuned[key] = copy;
+      skyDragonClonedMats.push({ mat: copy, baseClearcoat: copy.clearcoat });
+    };
+    cloneKey('darkGunmetal', (m) => {
+      // Remove dark oil albedoMap (#252e3c) & dark roughnessMap multiplier; tune deep obsidian-graphite
+      // cool titanium specifically calibrated for PMREM RoomEnvironment + studio 3-point lighting.
+      m.map = null;
+      m.roughnessMap = null;
+      m.bumpScale = 0.008;
+      m.color.set('#2c333d');
+      m.metalness = 0.56;
+      m.roughness = 0.34;
+      m.emissive.set('#090d14');
+      m.emissiveIntensity = 0.08;
+      m.clearcoat = 0.18;
+      m.clearcoatRoughness = 0.32;
+      m.envMapIntensity = 1.28;
+    });
+    cloneKey('hydraulicBrass', (m) => {
+      m.map = null;
+      m.roughnessMap = null;
+      m.bumpScale = 0.008;
+      m.color.set('#ba8f4a');
+      m.metalness = 0.60;
+      m.roughness = 0.30;
+      m.clearcoat = 0.16;
+      m.clearcoatRoughness = 0.28;
+      m.envMapIntensity = 1.35;
+    });
+    cloneKey('copperActuator', (m) => {
+      m.map = null;
+      m.roughnessMap = null;
+      m.bumpScale = 0.008;
+      m.color.set('#8f6538');
+      m.metalness = 0.60;
+      m.roughness = 0.34;
+      m.clearcoat = 0.14;
+      m.clearcoatRoughness = 0.32;
+      m.envMapIntensity = 1.28;
+    });
+    cloneKey('brushedTitanium', (m) => {
+      // Honed cool silver-titanium steel for curved scimitar blades, whiskers & machined edges
+      m.map = null;
+      m.roughnessMap = null;
+      m.bumpScale = 0.006;
+      m.color.set('#b0bccd');
+      m.metalness = 0.62;
+      m.roughness = 0.24;
+      m.clearcoat = 0.20;
+      m.clearcoatRoughness = 0.24;
+      m.envMapIntensity = 1.38;
+    });
+    cloneKey('opticCyan', (m) => {
+      // Crisp jade-aquamarine energy (vivid chest core & armor seam vents, zero white blowout)
+      m.color.set('#28e6d4');
+      m.emissive.set('#14dec9');
+      m.emissiveIntensity = 1.05;
+      m.metalness = 0.10;
+      m.roughness = 0.15;
+    });
+    cloneKey('matrixCoreCyan', (m) => {
+      m.color.set('#28e6d4');
+      m.emissive.set('#14e6d2');
+      m.emissiveIntensity = 1.18;
+      m.metalness = 0.08;
+      m.roughness = 0.14;
+    });
+    skyDragonBaseMats = tuned;
+    return tuned;
+  };
+  const getActiveBaseMats = (charId: CybertronCharacterId) =>
+    charId === 'skydragon' ? getSkyDragonBaseMats() : matLib.base;
   const xrayPresentation = createForgeXrayPresentation(matLib.base);
 
   const root = new THREE.Group();
@@ -4301,9 +4390,9 @@ export function createCybertronForge514Rig(
     rot: [0, 0, 0],
   };
 
-  // Per-part click damped spring impulse & last computed stress MPa
-  const clickImpulseByGlobalId = new Float32Array(FORGE_TARGET_PART_COUNT + 32);
-  const stressMpaByGlobalId = new Float32Array(FORGE_TARGET_PART_COUNT + 32);
+  // Per-part click damped spring impulse & last computed stress MPa (dynamically resized — breaks fixed 2,480 cap!)
+  let clickImpulseByGlobalId = new Float32Array(FORGE_TARGET_PART_COUNT + 32);
+  let stressMpaByGlobalId = new Float32Array(FORGE_TARGET_PART_COUNT + 32);
   let hasPrevPositions = false;
 
   // Pre-allocated 14-subassembly CAE centroid & velocity trackers (Zero-GC)
@@ -4343,7 +4432,8 @@ export function createCybertronForge514Rig(
   // + Real Cannon.js (`cannon-es`) Multi-Body Constraint Solver (ConeTwist, Hinge, Lock) for all 32 Characters!
   let lastProgressForCannon = 0;
   let lastProgressForSmooth = 0;
-  const partSmoother = createPartTransformSmoother(FORGE_TARGET_PART_COUNT);
+  let partCapacity = FORGE_TARGET_PART_COUNT;
+  let partSmoother = createPartTransformSmoother(partCapacity);
   const cannonConstraints = new CannonMechaConstraintSolver(initialCharacter);
   const flagshipDynamics = new FlagshipDynamicsRuntime();
   if (isFlagshipCharacter(initialCharacter)) {
@@ -4351,7 +4441,23 @@ export function createCybertronForge514Rig(
   }
 
   const applyXRayMaterials = () => {
-    applyForgeXrayPresentation(batches, activeXRayGroup, matLib.base, xrayPresentation);
+    applyForgeXrayPresentation(batches, activeXRayGroup, getActiveBaseMats(activeCharacterId), xrayPresentation);
+  };
+
+  type SkyRigSeat={mesh:THREE.InstancedMesh;row:number};
+  const skyLinks:{def:typeof SKY_BODY_LINKS[number];first:SkyRigSeat;second:SkyRigSeat;a:SkyRigSeat;b:SkyRigSeat}[]=[];
+  const skyBindMatrix=new THREE.Matrix4(),skyBindQuat=new THREE.Quaternion(),skyBindMiddle=new THREE.Vector3();
+  const skyBindFrom=new THREE.Vector3(),skyBindTo=new THREE.Vector3(),skyBindAxis=new THREE.Vector3(),skyBindScale=new THREE.Vector3(),skyBindForward=new THREE.Vector3(0,0,1);
+  const skyBindKnee=new THREE.Vector3(),skyBindPlane=new THREE.Vector3();
+  const rebuildSkyLinks = () => {
+    skyLinks.length = 0;
+    if (activeCharacterId !== 'skydragon') return;
+    const seats = new Map<string, SkyRigSeat>();
+    for (const { mesh, parts } of batches) parts.forEach(({ name }, row) => seats.set(name, { mesh, row }));
+    for (const def of SKY_BODY_LINKS) {
+      const first = seats.get(def.slots[0]), second = seats.get(def.slots[1]), a = seats.get(def.from), b = seats.get(def.to);
+      if (first && second && a && b) skyLinks.push({ def, first, second, a, b });
+    }
   };
 
   const rebuildBatches = (charId: CybertronCharacterId) => {
@@ -4369,13 +4475,30 @@ export function createCybertronForge514Rig(
     }
     hoveredGlobalPartId = -1;
     hasPrevPositions = false;
-    partSmoother.reset();
-    clickImpulseByGlobalId.fill(0);
-
     const blueprints = getCharacterBlueprints(charId);
     activePartCount = blueprints.length;
+    if (activePartCount > clickImpulseByGlobalId.length) {
+      clickImpulseByGlobalId = new Float32Array(activePartCount + 32);
+      stressMpaByGlobalId = new Float32Array(activePartCount + 32);
+    }
+    if (activePartCount !== partCapacity) {
+      partCapacity = activePartCount;
+      partSmoother = createPartTransformSmoother(partCapacity);
+    } else {
+      partSmoother.reset();
+    }
+    clickImpulseByGlobalId.fill(0);
+    stressMpaByGlobalId.fill(0);
     clearFaceTrim();
-    const faceDetailPlan = buildForgeFaceDetailPlan(charId, blueprints);
+    // Visorless Italian Futurist sculptures (#07 b_cheetah, #08 bumblebee, #09 superion, #10 sh_baihu, #11 j_velociraptor) must NEVER receive glowing opticCyan face/headlight trims!
+    const faceDetailPlan =
+      charId === 'b_cheetah' ||
+      charId === 'bumblebee' ||
+      charId === 'superion' ||
+      charId === 'sh_baihu' ||
+      charId === 'j_velociraptor'
+        ? { alt: null, robot: null }
+        : buildForgeFaceDetailPlan(charId, blueprints);
     altFaceTrim = makeFaceTrim(faceDetailPlan.alt, 'alt');
     robotFaceTrim = makeFaceTrim(faceDetailPlan.robot, 'robot');
 
@@ -4393,7 +4516,12 @@ export function createCybertronForge514Rig(
 
     for (const bp of blueprints) {
       // Select the finish at batching time; animation and inspection keep the original part identity.
-      const matKey = charId==='optimus' ? optimusFinish(bp) : bp.matKey;
+      let matKey = charId==='optimus' ? optimusFinish(bp) : bp.matKey;
+      if (charId==='optimus' && look==='awakening' &&
+        (bp.limbBinding?.startsWith('leg') || bp.limbBinding?.startsWith('shin') || bp.group==='chassis_legs_wings' || bp.limbBinding?.startsWith('forearm'))) {
+        if (matKey==='opRed') matKey='opBlue';
+        if (matKey==='opRedFlame') matKey='opBlueFlame';
+      }
       const key = `${bp.group}|${bp.isExteriorArmor ? 1 : 0}|${bp.geoKind}|${matKey}`;
       let bucket = bucketMap.get(key);
       if (!bucket) {
@@ -4418,7 +4546,8 @@ export function createCybertronForge514Rig(
       stressAttr.setUsage(THREE.DynamicDrawUsage);
       batchGeo.setAttribute('aPartStress', stressAttr);
 
-      const mat = matLib.base[b.matKey];
+      const activeBaseMats = getActiveBaseMats(charId);
+      const mat = activeBaseMats[b.matKey];
       const imesh = new THREE.InstancedMesh(batchGeo, mat, b.parts.length);
       imesh.name = `Batch_${charId}_${key}`;
       imesh.castShadow = !isSoftwareGl && b.geoKind !== 'armorRivetBolt';
@@ -4461,6 +4590,7 @@ export function createCybertronForge514Rig(
     }
 
     applyXRayMaterials();
+    rebuildSkyLinks();
   };
 
   rebuildBatches(initialCharacter);
@@ -4494,6 +4624,11 @@ export function createCybertronForge514Rig(
   const setMaterialOptics = (clearcoatScale: number, clipPlane: THREE.Plane | null) => {
     matLib.setClearcoatScale(clearcoatScale);
     matLib.setClippingPlane(clipPlane);
+    const skyClip = clipPlane ? [clipPlane] : null;
+    for (const entry of skyDragonClonedMats) {
+      entry.mat.clearcoat = entry.baseClearcoat * clearcoatScale;
+      entry.mat.clippingPlanes = skyClip;
+    }
     xrayPresentation.setClippingPlane(clipPlane);
   };
 
@@ -4583,19 +4718,6 @@ export function createCybertronForge514Rig(
     outCoreWorld.copy(matrixCoreLocal).applyMatrix4(root.matrixWorld);
   };
 
-  type SkyRigSeat={mesh:THREE.InstancedMesh;row:number};
-  const skyLinks:{def:typeof SKY_BODY_LINKS[number];first:SkyRigSeat;second:SkyRigSeat;a:SkyRigSeat;b:SkyRigSeat}[]=[];
-  const skyBindMatrix=new THREE.Matrix4(),skyBindQuat=new THREE.Quaternion(),skyBindMiddle=new THREE.Vector3();
-  const skyBindFrom=new THREE.Vector3(),skyBindTo=new THREE.Vector3(),skyBindAxis=new THREE.Vector3(),skyBindScale=new THREE.Vector3(),skyBindForward=new THREE.Vector3(0,0,1);
-  const skyBindKnee=new THREE.Vector3(),skyBindPlane=new THREE.Vector3();
-  if(activeCharacterId==='skydragon'){
-    const seats=new Map<string,SkyRigSeat>();
-    for(const {mesh,parts} of batches)parts.forEach(({name},row)=>seats.set(name,{mesh,row}));
-    for(const def of SKY_BODY_LINKS){
-      const first=seats.get(def.slots[0]),second=seats.get(def.slots[1]),a=seats.get(def.from),b=seats.get(def.to);
-      if(first&&second&&a&&b)skyLinks.push({def,first,second,a,b});
-    }
-  }
   const update = (progress: number, dyn: ForgeRigDynamicOverlay) => {
     const p = clamp01(progress);
     const authoredHeroTransform=activeCharacterId==='optimus'||activeCharacterId==='spider';
@@ -4885,24 +5007,28 @@ export function createCybertronForge514Rig(
       );
       matrixCoreLocal.copy(ionMuzzleLocal);
     } else if (flagshipFrame && activeCharacterId === 'skydragon') {
-      // SkyDragon cleaves with Right Thunder Halberd & breathes lightning from Right-Shoulder Coiled Dragon Head!
+      // 03 Species-Native Serpentine Dragon Sovereign: twin outward curved wind-hooks + centered chest pearl core cannon!
       const bobY = flagshipDynamics.cmd.dragonHoverBobY;
       swordRootLocal.set(
         flagshipFrame.worldWristR[0],
-        flagshipFrame.worldWristR[1],
+        flagshipFrame.worldWristR[1] + bobY,
         flagshipFrame.worldWristR[2]
       );
       swordTipLocal.set(
-        flagshipFrame.worldWristR[0],
-        flagshipFrame.worldWristR[1] + 0.64,
-        flagshipFrame.worldWristR[2] + 1.24
+        flagshipFrame.worldWristR[0] + 0.74,
+        flagshipFrame.worldWristR[1] + 1.44 + bobY,
+        flagshipFrame.worldWristR[2] + 0.20
       );
       ionMuzzleLocal.set(
-        flagshipFrame.worldShoulderR[0] + 0.18,
-        flagshipFrame.worldShoulderR[1] + 0.42,
-        flagshipFrame.worldShoulderR[2] + 0.68
+        SKY_SOVEREIGN_PIVOTS.chestPearl[0],
+        SKY_SOVEREIGN_PIVOTS.chestPearl[1] + bobY,
+        SKY_SOVEREIGN_PIVOTS.chestPearl[2] + 0.08
       );
-      matrixCoreLocal.set(0, 4.65 + bobY, 0.48);
+      matrixCoreLocal.set(
+        SKY_SOVEREIGN_PIVOTS.chestPearl[0],
+        SKY_SOVEREIGN_PIVOTS.chestPearl[1] + bobY,
+        SKY_SOVEREIGN_PIVOTS.chestPearl[2]
+      );
     } else if (flagshipFrame && activeCharacterId === 'devastator') {
       // Devastator gouges with Right Excavator Ripper Bucket, fires Left Over-Shoulder Crane Siege Cannon & Chest Vortex Grinder!
       swordRootLocal.set(
@@ -5116,14 +5242,30 @@ export function createCybertronForge514Rig(
         else if(nativePara){localT=foldParasaur(spec,p,posePos,poseRot);}
         else if(nativeAnkylo){localT=foldAnkylo(spec,p,posePos,poseRot);}
         else if(nativeSpino){localT=foldSpino(spec,p,posePos,poseRot);}
-        else if(nativeRaptor){localT=sampleRaptorFold(spec,p,posePos,poseRot);}
         else if(activeCharacterId==='j_brachiosaurus'){
           localT=sampleBrachioFold(spec,p,posePos,poseRot);
         } else if (activeCharacterId==='skydragon') {
-          // Its coupled continuous body fold is the authored pose source; the generic
-          // Cannon shoulder/hip drives would apply a second, incompatible hierachy.
+          // 3-stage reversible serpentine sovereign fold (Stage 1: rise/coil spine -> Stage 2: split head/fan 6 wings/tassets -> Stage 3: draw twin curved blades)
+          localT=evaluateSkyDragonSovereignFoldInPlace(spec,p,posePos,poseRot);
+        } else if (
+          activeCharacterId==='b_cheetah' ||
+          activeCharacterId==='bumblebee' ||
+          activeCharacterId==='superion' ||
+          activeCharacterId==='sh_baihu' ||
+          activeCharacterId==='j_velociraptor'
+        ) {
+          // Futurist liquid-metal sculptures (#07-#11): authored smooth reversible SE(3) fold without Cannon chassis explosion
           localT=evaluateConservedPartPoseInPlace(spec,p,posePos,poseRot).localT;
-        } else if (useCurlNoise) {
+          if (p > 0 && p < 1) {
+            const sMid = Math.sin(Math.PI * p);
+            const midLift =
+              activeCharacterId === 'b_cheetah' ? 0.24 :
+              activeCharacterId === 'sh_baihu' ? 0.30 :
+              activeCharacterId === 'j_velociraptor' ? 0.18 :
+              activeCharacterId === 'bumblebee' ? 0.16 : 0.14;
+            posePos[1] += midLift * sMid * sMid;
+          }
+        } else if(nativeRaptor){localT=sampleRaptorFold(spec,p,posePos,poseRot);} else if (useCurlNoise) {
           localT = evaluateCurlNoisePartPoseInPlace(spec, p, dyn.elapsedSec, posePos, poseRot);
         } else {
           localT = evaluateCannonConstrainedPartPoseInPlace(
@@ -5158,7 +5300,7 @@ export function createCybertronForge514Rig(
         if (spec.beastAnim && truckBlend > 0.004 && !nativeRoo && !nativeTiger && !nativePanda && !nativeChimp && !nativeBrachio && !nativeRaptor && !nativeSpino && !nativeAnkylo && !nativePara && !nativeDilo && !nativeAllo && !nativePtera && !nativeZhu && !nativeOct && !nativeCrab && (!nativeStego||p<.25) && (!nativeMedusa||legacyMedusaFront&&p<.25)) {
           const own=dyn.signatureArticulation;
           const authoredCrab=activeCharacterId==='m_crab'&&own?.kit==='m_crab'&&'move' in own;
-          const anchored=nativeCroc?1:triAction?triAction.foldMix??1:activeCharacterId==='skydragon'||inspectSilk||inspectGrim||authoredCrab||dragonAction||falconAction||rhinoAction||sharkAction||scorpionAction||batAction||elephantAction||chameleonAction?1:activeCharacterId==='j_stegosaurus'&&own?.kit==='j_stegosaurus'&&'move' in own&&
+          const anchored=nativeCroc?1:triAction?triAction.foldMix??1:activeCharacterId==='skydragon'||((activeCharacterId==='b_cheetah'||activeCharacterId==='sh_baihu')&&Math.abs(travelMeters)<1e-3&&dyn.elapsedSec<1e-3)||inspectSilk||inspectGrim||authoredCrab||dragonAction||falconAction||rhinoAction||sharkAction||scorpionAction||batAction||elephantAction||chameleonAction?1:activeCharacterId==='j_stegosaurus'&&own?.kit==='j_stegosaurus'&&'move' in own&&
             (spec.beastAnim.role==='foreleg'||spec.beastAnim.role==='hindleg') ? own.control : 0;
           const bpPose = evaluateBeastPartPose(
             spec.beastAnim,
@@ -5191,7 +5333,7 @@ export function createCybertronForge514Rig(
 
         // 2. Mechanical Wheel / Turbine / Gear / Jaw / Barrel Spin Roles
         if (spec.spinRole === 'wheel') {
-          rx += dyn.wheelSpinRad;
+          rx += activeCharacterId === 'bumblebee' ? dyn.wheelSpinRad * truckBlend : dyn.wheelSpinRad;
           if (spec.truckPos[2] > 1.0 && truckBlend > 0.01) {
             ry += dyn.steerAngleRad * truckBlend;
           }
@@ -5222,7 +5364,7 @@ export function createCybertronForge514Rig(
         classicLiveScratch.rot[0] = rx;
         classicLiveScratch.rot[1] = ry;
         classicLiveScratch.rot[2] = rz;
-        if(!authoredHeroTransform&&!superionAction&&activeCharacterId!=='skydragon'&&activeCharacterId!=='devastator'&&!inspectGrim&&!inspectSilk)applyClassicPartLiveDynamicsInPlace(
+        if(!authoredHeroTransform&&!superionAction&&activeCharacterId!=='skydragon'&&activeCharacterId!=='bumblebee'&&activeCharacterId!=='superion'&&activeCharacterId!=='devastator'&&!inspectGrim&&!inspectSilk)applyClassicPartLiveDynamicsInPlace(
           activeCharacterId,
           spec,
           p,
@@ -5303,7 +5445,7 @@ export function createCybertronForge514Rig(
           dyn.elapsedSec,
           classicLiveScratch
         );
-        applyShanhaijingMythicPartLiveDynamicsInPlace(
+        if(activeCharacterId!=='sh_baihu')applyShanhaijingMythicPartLiveDynamicsInPlace(
           activeCharacterId,
           spec,
           p,
@@ -5348,7 +5490,7 @@ export function createCybertronForge514Rig(
           dyn.elapsedSec,
           classicLiveScratch
         );
-        if(!nativeRoo)applyWildFivePartLiveDynamicsInPlace(
+        if(!nativeRoo&&activeCharacterId!=='b_cheetah')applyWildFivePartLiveDynamicsInPlace(
           activeCharacterId,
           spec,
           p,
@@ -5383,7 +5525,8 @@ export function createCybertronForge514Rig(
 
         // 2C. Coherent Hinged Sub-Assembly Folding during Transformation + Hierarchical FK/IK & Spring Dynamics
         if (flagshipFrame !== null && isFlagshipCharacter(activeCharacterId) && !sak &&
-            !(activeCharacterId==='skydragon'&&isTransformingFrame)) {
+            !(activeCharacterId==='skydragon'&&isTransformingFrame) &&
+            !(activeCharacterId==='bumblebee'&&isTransformingFrame)) {
           classicLiveScratch.pos[0] = px;
           classicLiveScratch.pos[1] = py;
           classicLiveScratch.pos[2] = pz;
@@ -5418,7 +5561,7 @@ export function createCybertronForge514Rig(
           rz = classicLiveScratch.rot[2];
           scratchEuler.set(rx, ry, rz);
           scratchQuat.setFromEuler(scratchEuler);
-        } else if (mechaBlend > 0.001 && !nativeBrachio && !nativeRaptor && !nativeSpino && !nativeAnkylo && !nativePara && !nativeDilo && !nativeAllo && !nativePtera && !nativeZhu && !nativeOct && !nativeCrab && !nativeStego && (!nativeMedusa||legacyMedusaCuff&&p>=.88)) {
+        } else if (mechaBlend > 0.001 && activeCharacterId!=='superion' && activeCharacterId!=='sh_baihu' && !nativeBrachio && !nativeRaptor && !nativeSpino && !nativeAnkylo && !nativePara && !nativeDilo && !nativeAllo && !nativePtera && !nativeZhu && !nativeOct && !nativeCrab && !nativeStego && (!nativeMedusa||legacyMedusaCuff&&p>=.88)) {
           const bind = spec.limbBinding;
           const isUpperBody =
             bind === 'torso' ||
@@ -5869,7 +6012,7 @@ export function createCybertronForge514Rig(
           spec.id,
           scratchPos,
           scratchQuat,
-          snapSmoothFrame||authoredHeroTransform||nativeRoo||nativeTiger||nativePanda||nativeStego||nativeMedusa||nativeCrab||nativeOct||nativeZhu||nativePtera||nativeAllo||nativeDilo||nativePara||nativeAnkylo||nativeSpino||nativeRaptor||nativeBrachio||!!silkAction&&(silkPad(spec,silkAction.form)>=0||
+          snapSmoothFrame||authoredHeroTransform||activeCharacterId==='skydragon'||activeCharacterId==='b_cheetah'||activeCharacterId==='bumblebee'||activeCharacterId==='superion'||activeCharacterId==='sh_baihu'||nativeRoo||nativeTiger||nativePanda||nativeStego||nativeMedusa||nativeCrab||nativeOct||nativeZhu||nativePtera||nativeAllo||nativeDilo||nativePara||nativeAnkylo||nativeSpino||nativeRaptor||nativeBrachio||!!silkAction&&(silkPad(spec,silkAction.form)>=0||
             silkAction.form==='beast'&&spec.beastAnim?.role==='leg')||!!grimAction&&grimPad(spec)>=0||!!devAction&&devPad(spec,devAction.form)>=0||!!beeAction&&beePad(spec,beeAction.form)>=0||!!opAction&&opSole(spec,opAction.form)>=0||rigidCrabSupport||rigidElephantColumn||!!chimpAction&&chimpSupportPart(spec,chimpAction.form)>=0||!!crocAction&&crocPad(spec,crocAction.form)>=0||!!triAction&&(triAction.foldMix??1)>.86&&triFootSlot(spec,triAction.form)>=0||
             (!!chameleonAction&&(spec.name.startsWith('ChameleonClampLeg_')||
               p<.25&&spec.name.startsWith('ChameleonTongueWhip_'))),
@@ -6875,7 +7018,7 @@ export function createCybertronForge514Rig(
             // Copy the base buffers. Never return a view of the animated batch or its per-part shader state.
             geometry.set(geo, geoKit[geo].clone());
           }
-          const rgb = matLib.base[spec.matKey].color;
+          const rgb = getActiveBaseMats(activeCharacterId)[spec.matKey].color;
           batch.mesh.getMatrixAt(row, worldPart);
           worldPart.premultiply(world);
           parts.push({id:spec.id,name:spec.name,geometryKey:geo,materialKey:spec.matKey,
@@ -7032,6 +7175,9 @@ export function createCybertronForge514Rig(
         b.mesh.dispose();
       }
       geoKit.dispose();
+      for (const entry of skyDragonClonedMats) entry.mat.dispose();
+      skyDragonClonedMats.length = 0;
+      skyDragonBaseMats = null;
       matLib.dispose();
       xrayPresentation.dispose();
     },

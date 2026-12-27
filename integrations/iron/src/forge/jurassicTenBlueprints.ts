@@ -6,6 +6,7 @@ import {makeSpinosaurus} from './spinosaurusBody';
  */
 
 import {makeBrachiosaurusBody} from './brachiosaurusBody';
+import { buildFuturistVelociraptorBlueprints } from './futuristVelociraptorSculpt';
 import type { ForgeMaterialKey } from './forgeGeometriesAndMaterials';
 import type { ForgeGeoKind, FullForgePartBlueprint } from './forgeAssembly514';
 import type { BeastGaitFamily } from './beastLocomotion';
@@ -3288,7 +3289,7 @@ export function buildJurassicTen2480Blueprints(id: JurassicTenCharacterId): Full
     case 'j_triceratops':
       return buildTriceratops2480Blueprints();
     case 'j_velociraptor':
-      return buildVelociraptorRefined();
+      return buildFuturistVelociraptorBlueprints();
     case 'j_spinosaurus':
       return buildSpinosaurus2480Blueprints();
     case 'j_ankylosaurus':

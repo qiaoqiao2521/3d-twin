@@ -40,6 +40,14 @@ export interface GlbPresetOption {
 
 export const FORM_A_PRESETS: GlbPresetOption[] = [
   {
+    id: 'blackcopperdragon_glb',
+    slot: 'A',
+    label: '🐉 黑铜银鬃龙 · R09 (真实 GLB)',
+    subtitle: '原生 8.2万面黑铜 PBR + 银鬃 · 无 2,480 件限制',
+    urls: [`${import.meta.env.BASE_URL}iron/models/blackcopperdragon.glb`],
+    yawOffset: Math.PI * 0.25,
+  },
+  {
     id: 'ferrari',
     slot: 'A',
     label: 'Solar GT Supercar (程序化超跑)',
@@ -151,7 +159,7 @@ export async function loadPresetOrProceduralGltf(
   onStatus?: (msg: string) => void
 ): Promise<{ gltf: GLTF; resolvedUrl: string }> {
   if (preset.proceduralCharId) {
-    onStatus?.(`正在锻造 ${preset.label} 2,480件高精硬表面网格...`);
+    onStatus?.(`正在锻造 ${preset.label}...`);
     const bps = getCharacterBlueprints(preset.proceduralCharId);
     const { scene, animations } = buildProceduralCharacterSceneForGlb(
       bps,
