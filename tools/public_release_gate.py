@@ -184,6 +184,61 @@ def check_readme_links(root: Path, rel: str = "README.md") -> list[dict]:
     return out
 
 
+README_INTERNAL_RE = re.compile(
+    r"(?:维护|开发|修改|接手)?(?:前|时)?先读\s*`?(?:AGENTS|PROJECT|CLAUDE)\.md`?"
+    r"|(?<![/\w.-])plans/[A-Za-z0-9_<>-]+/(?:task_plan|findings|progress)\.md"
+    r"|\b(?:repo_health_gate|public_release_gate)\.py\b"
+    r"|^##\s+当前版本\s*$",
+    re.I | re.M,
+)
+README_DISCLAIMER_RE = re.compile(
+    r"单元测试只验证离线文件|不代表真机[、，,\w\s]{0,12}已经验收"
+    r"|编译通过不等于真板通过|烧录成功也不等于[^\n。；]{0,20}已经验收"
+    r"|结构检查通过不等于任务被外部验收|草稿预览不等于可执行"
+    r"|全链路闭环|新范式|心智模型"
+)
+README_IMG_RE = re.compile(r"!\[([^\]]*)\]\(([^)]+)\)")
+
+
+def check_readme_facade(root: Path, rel: str = "README.md") -> list[dict]:
+    root = Path(root)
+    path = root / rel
+    if not path.is_file():
+        return [finding("P5", "readme-missing", rel, 0, "missing README.md")]
+    raw = path.read_bytes()
+    text = raw.decode("utf-8", errors="replace")
+    out: list[dict] = []
+    in_fence = False
+    prose_lines: list[str] = []
+    for line in text.splitlines():
+        if re.match(r"^\s*(```|~~~)", line):
+            in_fence = not in_fence
+            continue
+        if not in_fence:
+            prose_lines.append(line)
+    prose = "\n".join(prose_lines)
+
+    for m in README_INTERNAL_RE.finditer(prose):
+        out.append(finding("P5", "readme-internal-leak", rel, 1, m.group(0).strip()))
+    for m in README_DISCLAIMER_RE.finditer(prose):
+        out.append(finding("P5", "readme-audit-slop", rel, 1, m.group(0).strip()))
+
+    is_visual = any((root / marker).exists() for marker in ("App.tsx", "frontend", "workbench", "vite.config.ts"))
+    if is_visual:
+        if len(raw) < 3200:
+            out.append(finding("P5", "readme-stub", rel, 1, f"{len(raw)} bytes < 3200 bytes"))
+        imgs = README_IMG_RE.findall(prose)
+        if not imgs:
+            out.append(finding("P5", "readme-no-screenshot", rel, 1, "visual product embeds 0 images"))
+        for alt, target in imgs:
+            t = target.strip().split()[0].strip("<>")
+            if not alt.strip():
+                out.append(finding("P5", "readme-empty-alt", rel, 1, t))
+            if t.startswith("plans/") or "/.aistudio/" in t:
+                out.append(finding("P5", "readme-debug-image", rel, 1, t))
+    return out
+
+
 def run_self_calibrate() -> tuple[float, list[dict], bool]:
     checks: list[dict] = []
 
@@ -216,6 +271,12 @@ def run_self_calibrate() -> tuple[float, list[dict], bool]:
         add("README valid links control", check_readme_links(tmp) == [])
         (tmp / "README.md").write_text("[bad](docs/missing.md)\n", encoding="utf-8")
         add("P4 broken README link", any(f["rule"] == "readme-link" for f in check_readme_links(tmp)))
+        (tmp / "App.tsx").write_text("export default null;\n", encoding="utf-8")
+        (tmp / "README.md").write_text("# Tiny\n维护前先读 AGENTS.md\n编译通过不等于真板通过\n", encoding="utf-8")
+        p5 = check_readme_facade(tmp)
+        add("P5 README stub & missing screenshot", any(f["rule"] == "readme-stub" for f in p5) and any(f["rule"] == "readme-no-screenshot" for f in p5))
+        add("P5 README internal & audit slop", any(f["rule"] == "readme-internal-leak" for f in p5) and any(f["rule"] == "readme-audit-slop" for f in p5))
+        (tmp / "App.tsx").unlink()
 
         repo = tmp / "hist"
         repo.mkdir()
@@ -262,6 +323,8 @@ def main(argv: list[str] | None = None) -> int:
         scopes.append(f"history {args.base}..HEAD")
     findings.extend(check_readme_links(ROOT))
     scopes.append("README links")
+    findings.extend(check_readme_facade(ROOT))
+    scopes.append("README facade")
 
     if args.json:
         print(json.dumps({"repo": REPO_SLUG, "scopes": scopes, "findings": findings}, ensure_ascii=False, indent=2))
